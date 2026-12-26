@@ -14,7 +14,7 @@ A native macOS menu-bar companion that reacts to your typing, runs around your s
 [![License MIT](https://img.shields.io/badge/license-MIT-58A6FF?style=flat-square&labelColor=2B1D18)](LICENSE)
 
 [![CI](https://github.com/mcrao/pokekute/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mcrao/pokekute/actions/workflows/ci.yml)
-[![Tests 214 passing](https://img.shields.io/badge/tests-214%20passing-3FB950?style=flat-square&labelColor=2B1D18)](#build-test-and-package)
+[![Tests 215 passing](https://img.shields.io/badge/tests-215%20passing-3FB950?style=flat-square&labelColor=2B1D18)](#build-test-and-package)
 [![Runtime dependencies 0](https://img.shields.io/badge/runtime%20deps-0-FFCB05?style=flat-square&labelColor=2B1D18)](#requirements)
 [![No permissions](https://img.shields.io/badge/permissions-none-FFCB05?style=flat-square&labelColor=2B1D18)](#privacy-and-security)
 
@@ -167,7 +167,7 @@ A few things to look for while using it:
 - **No permission prompts** — activity detection reads only `CGEventSource` idle ages; no key codes, interpreted characters, cursor position history, window titles, or application names are collected. Local pointer location is read transiently for opaque-pixel click-through and drag handling.
 - **No network, no telemetry** — the app has no networking code.
 - **Untrusted character files stay untrusted** — bundle size and dimensions are bounded before decoding; nothing in `character.json` can run code or read outside the Characters folder.
-- **Tested** — 214 tests in 14 suites cover the pure core and the app shell. See [Build, test and package](#build-test-and-package).
+- **Tested** — 215 tests in 14 suites cover the pure core and the app shell. See [Build, test and package](#build-test-and-package).
 
 ---
 
@@ -187,7 +187,7 @@ This is the v1 feature set as shipped in this repository. The short version: the
 | Add Character from Image…, `.pokechar` bundles, example Ember character, reload and diagnostics | ✅ Works |
 | Settings window, status menu, launch at login, persistence with safe fallbacks | ✅ Works |
 | CLI preview/icon exports, `make app`, `make install`, `make dist`, `make test`, `make smoke` | ✅ Works |
-| Core and app test suites (214 tests, 14 suites) | ✅ Passing |
+| Core and app test suites (215 tests, 14 suites) | ✅ Passing |
 | GitHub Actions CI running tests and app build on macOS | ✅ Configured |
 
 ### Not yet included / out of scope
@@ -666,7 +666,7 @@ flowchart LR
 │   └── Pokekute/                 AppKit/SwiftUI/ServiceManagement adapters, overlay, menu bar, settings UI, CLI
 │       └── Resources/             bundled pikachu.wav and pika.wav
 ├── Tests/
-│   ├── PokekuteCoreTests/        171 pure-core tests in 11 suites
+│   ├── PokekuteCoreTests/        172 pure-core tests in 11 suites
 │   └── PokekuteAppTests/         43 app-shell tests in 3 suites
 ├── docs/
 │   ├── SPEC.md                   acceptance contract
@@ -736,7 +736,7 @@ Pokekute does not ask for Accessibility, Input Monitoring, Screen Recording, mic
 | `make build` | Runs a plain `swift build` (debug build of the core library and CLI/app executable). |
 | `make install` | Builds the app, then installs it to `/Applications/Pokekute.app` (falling back to `~/Applications/Pokekute.app` when `/Applications` is not writable). Quits a running copy first. |
 | `make dist` | Builds the app and packages `dist/Pokekute-1.0.0.zip` and `dist/Pokekute-1.0.0.dmg` from a clean staged copy outside the repository (so file-provider attributes do not leak into artifacts), then verifies the signature. |
-| `make test` | Runs the full test suite (214 tests, 14 suites) with the right Swift Testing flags on Command Line Tools-only installs. |
+| `make test` | Runs the full test suite (215 tests, 14 suites) with the right Swift Testing flags on Command Line Tools-only installs. |
 | `make preview` | Regenerates `docs/preview.png` and `docs/ember-preview.png` from the CLI exporters. |
 | `make smoke` | Builds the app and runs `scripts/smoke-test.sh dist/Pokekute.app`: launches it, confirms the pet overlay window appears via `CGWindowList`, asks it to quit, and checks that it exits. |
 | `make clean` | Removes `.build`, `build`, and `dist`. |
@@ -748,9 +748,9 @@ make test       # full suite; works with Command Line Tools only
 swift test      # equivalent when full Xcode is installed
 ```
 
-Current coverage (214 tests, 14 suites):
+Current coverage (215 tests, 14 suites):
 
-- **`PokekuteCoreTests` — 171 tests, 11 suites:** character and loader validation (including corrupt and malformed bundles), pixel rendering with mirroring and quarter-turn orientations, built-in run cycle, activity detection, brain transitions and determinism, manual-nap persistence against activity, placement and travel geometry and facing, display resolution and fallback, settings decoding with clamping, break-reminder timer and interval logic, character library loading, image-to-character conversion (background removal, scaling, palette quantization, id/name derivation, deterministic output, graceful fallbacks), and the shipped Ember example.
+- **`PokekuteCoreTests` — 172 tests, 11 suites:** character and loader validation (including corrupt and malformed bundles), pixel rendering with mirroring and quarter-turn orientations, built-in run cycle, activity detection, brain transitions and determinism, manual-nap persistence against activity, placement and travel geometry and facing, display resolution and fallback, settings decoding with clamping, break-reminder timer and interval logic, character library loading, image-to-character conversion (background removal, scaling, palette quantization, id/name derivation, deterministic output, graceful fallbacks), and the shipped Ember example.
 - **`PokekuteAppTests` — 43 tests, 3 suites:** `AppModel` with fake activity/login-item/sound adapters (startup fallback, live settings apply and persistence, break-reminder start/countdown/sound/cheer/reset, reminder waking a manual nap, forced nap ignoring menu-click activity until Wake Up, bundled `pikachu.wav`/`pika.wav` validity, click sound wiring, travel orientation, free dragging and clamping, roaming from a dropped spot, display fallback, reactions-off naps, character switching, image import with orientation checks and non-overwriting bundles, launch-at-login failures), `OverlayController` panel flags/geometry, opaque-pixel hit testing, click-through toggling, drag forwarding, mouse-up click callback, and status-menu structure/actions including Break Reminder start, countdown, stop, and Test Pikachu Sound.
 
 Tests are written in XCTest style with `import Testing` and a small local `XCTestShim` of `XCTAssert*` helpers (one copy per test target). Apple Command Line Tools ship the Swift Testing framework but not the XCTest module, and SwiftPM does not add the CLT framework search paths for test targets on CLT-only installs. `make test` supplies those search paths when needed; full Xcode installs run plain `swift test`.

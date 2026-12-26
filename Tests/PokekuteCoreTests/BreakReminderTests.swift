@@ -62,6 +62,15 @@ import Testing
     }
 
     @Test
+    func testCountdownNeverRoundsAboveTheChosenDurationAtLargeUptimes() {
+        var timer = BreakTimer()
+        let now = 50_000_000.123_456_7
+        timer.start(interval: .fifteenMinutes, at: now)
+        XCTAssertEqual(timer.status(at: now).remainingSeconds, 900)
+        XCTAssertLessThanOrEqual(timer.status(at: now).remainingSeconds, 900)
+    }
+
+    @Test
     func testRestartReplacesTheDeadlineAndStopResetsTheTimer() {
         var timer = BreakTimer()
         timer.start(interval: .fifteenMinutes, at: 0)

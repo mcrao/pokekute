@@ -87,7 +87,8 @@ public struct BreakTimer: Equatable, Sendable {
 
     public func status(at now: TimeInterval) -> BreakReminderStatus {
         guard phase != .idle else { return .idle }
-        let remainingSeconds = phase == .running ? Int(ceil(remaining(at: now))) : 0
+        // Clamp to the interval so floating-point noise at large uptimes cannot display m:ss above it.
+        let remainingSeconds = phase == .running ? Int(min(interval.seconds, ceil(remaining(at: now)))) : 0
         return BreakReminderStatus(phase: phase, interval: interval, remainingSeconds: remainingSeconds)
     }
 }
