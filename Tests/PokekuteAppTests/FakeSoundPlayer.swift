@@ -1,12 +1,17 @@
 import Foundation
 @testable import Pokekute
 
-/// Records reminder chimes without touching audio hardware.
+/// Records bundled sound playback without touching audio hardware.
 @MainActor
 final class FakeSoundPlayer: SoundPlaying {
-    private(set) var playCount = 0
+    private(set) var breakReminderPlayCount = 0
+    private(set) var petClickPlayCount = 0
 
-    func playPikachuChime() {
-        playCount += 1
+    func playBreakReminderSound() {
+        breakReminderPlayCount += 1
+    }
+
+    func playPetClickSound() {
+        petClickPlayCount += 1
     }
 }

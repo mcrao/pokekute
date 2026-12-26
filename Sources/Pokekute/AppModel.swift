@@ -98,6 +98,7 @@ final class AppModel: NSObject, ObservableObject {
         overlay?.onDragBegan = { [weak self] in self?.beginPetDrag() }
         overlay?.onDragMoved = { [weak self] origin in self?.dragPet(to: origin) }
         overlay?.onDragEnded = { [weak self] in self?.endPetDrag() }
+        overlay?.onClick = { [weak self] in self?.playPetClickSound() }
     }
 
     // MARK: - Lifecycle
@@ -162,7 +163,7 @@ final class AppModel: NSObject, ObservableObject {
 
         if breakTimer.advance(to: now) {
             brain.queue(.cheer)
-            soundPlayer.playPikachuChime()
+            soundPlayer.playBreakReminderSound()
         }
         syncBreakReminder(at: now)
         petState = brain.advance(to: now, activity: activity)
@@ -273,7 +274,12 @@ final class AppModel: NSObject, ObservableObject {
     }
 
     func playBreakReminderSound() {
-        soundPlayer.playPikachuChime()
+        soundPlayer.playBreakReminderSound()
+    }
+
+    /// Plays `pika.wav` when the pet is clicked without being dragged.
+    func playPetClickSound() {
+        soundPlayer.playPetClickSound()
     }
 
     private func syncBreakReminder(at now: TimeInterval) {

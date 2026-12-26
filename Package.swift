@@ -13,7 +13,11 @@ let package = Package(
     ],
     targets: [
         .target(name: "PokekuteCore"),
-        .executableTarget(name: "Pokekute", dependencies: ["PokekuteCore"]),
+        .executableTarget(
+            name: "Pokekute",
+            dependencies: ["PokekuteCore"],
+            resources: [.process("Resources")]
+        ),
         .testTarget(name: "PokekuteCoreTests", dependencies: ["PokekuteCore"]),
         .testTarget(name: "PokekuteAppTests", dependencies: ["Pokekute", "PokekuteCore"]),
     ],

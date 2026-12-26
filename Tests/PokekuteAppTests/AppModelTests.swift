@@ -234,22 +234,22 @@ import UniformTypeIdentifiers
         XCTAssertEqual(harness.settingsStore.load().breakReminderInterval, .fifteenMinutes)
         XCTAssertGreaterThan(harness.model.breakReminder.remainingSeconds, 895)
         XCTAssertLessThanOrEqual(harness.model.breakReminder.remainingSeconds, 900)
-        XCTAssertEqual(harness.sound.playCount, 0)
+        XCTAssertEqual(harness.sound.breakReminderPlayCount, 0)
 
         harness.model.tick(at: startedAt + 899)
         XCTAssertTrue(harness.model.breakReminder.isRunning)
-        XCTAssertEqual(harness.sound.playCount, 0)
+        XCTAssertEqual(harness.sound.breakReminderPlayCount, 0)
         XCTAssertNotEqual(harness.model.petState.clip, .cheer)
 
         harness.model.tick(at: startedAt + 901)
         XCTAssertEqual(harness.model.breakReminder.phase, .finished)
         XCTAssertEqual(harness.model.breakReminder.remainingSeconds, 0)
         XCTAssertEqual(harness.model.breakReminder.remainingText, "0:00")
-        XCTAssertEqual(harness.sound.playCount, 1)
+        XCTAssertEqual(harness.sound.breakReminderPlayCount, 1)
         XCTAssertEqual(harness.model.petState.clip, .cheer, "Pikachu should cheer alongside the chime")
 
         harness.model.tick(at: startedAt + 902)
-        XCTAssertEqual(harness.sound.playCount, 1, "The reminder chimes exactly once")
+        XCTAssertEqual(harness.sound.breakReminderPlayCount, 1, "The reminder chimes exactly once")
         XCTAssertEqual(harness.model.breakReminder.phase, .finished)
 
         harness.model.stopBreakReminder()
@@ -272,7 +272,7 @@ import UniformTypeIdentifiers
         XCTAssertLessThanOrEqual(harness.model.breakReminder.remainingSeconds, 3600)
 
         harness.model.playBreakReminderSound()
-        XCTAssertEqual(harness.sound.playCount, 1, "Test Sound plays the chime immediately")
+        XCTAssertEqual(harness.sound.breakReminderPlayCount, 1, "Test Sound plays the chime immediately")
 
         harness.model.resetSettings()
         XCTAssertEqual(harness.model.breakReminder, .idle)
@@ -281,28 +281,40 @@ import UniformTypeIdentifiers
     }
 
     @Test
-    func testPikachuChimeIsAWellFormedNonSilentDeterministicWAV() {
-        let data = PikachuChime.wavData()
-        func tag(_ range: Range<Int>) -> String {
+    func testBundledPikachuSoundResourcesAreValidPlayableWAVs() throws {
+        let reminder = try #require(PikachuSoundAssets.breakReminder, "pikachu.wav should ship in the resource bundle")
+        let click = try #require(PikachuSoundAssets.petClick, "pika.wav should ship in the resource bundle")
+        func tag(_ data: Data, _ range: Range<Int>) -> String {
             String(data: data.subdata(in: range), encoding: .ascii) ?? ""
         }
-        func uint32(at offset: Int) -> UInt32 {
+        func uint32(_ data: Data, at offset: Int) -> UInt32 {
             data[offset..<offset + 4].reversed().reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }
         }
-        XCTAssertEqual(tag(0..<4), "RIFF")
-        XCTAssertEqual(tag(8..<12), "WAVE")
-        XCTAssertEqual(tag(12..<16), "fmt ")
-        XCTAssertEqual(tag(36..<40), "data")
-        XCTAssertEqual(uint32(at: 24), 44_100, "sample rate")
-        XCTAssertEqual(uint32(at: 40), UInt32(data.count - 44), "data chunk length")
-        let samples = stride(from: 44, to: data.count - 1, by: 2).map { offset in
-            Int16(bitPattern: UInt16(data[offset]) | (UInt16(data[offset + 1]) << 8))
-        }
-        XCTAssertGreaterThan(samples.count, 20_000)
-        XCTAssertTrue(samples.contains { abs(Int($0)) > 2_000 }, "the chime must not be silent")
-        XCTAssertEqual(data, PikachuChime.wavData(), "the generated sound is deterministic")
         _ = NSApplication.shared
-        XCTAssertNotNil(NSSound(data: data), "AppKit should accept the generated WAV without an audio asset")
+        for (name, data) in [("pikachu.wav", reminder), ("pika.wav", click)] {
+            XCTAssertEqual(tag(data, 0..<4), "RIFF", name)
+            XCTAssertEqual(tag(data, 8..<12), "WAVE", name)
+            XCTAssertEqual(tag(data, 12..<16), "fmt ", name)
+            XCTAssertEqual(uint32(data, at: 24), 44_100, "\(name) sample rate")
+            XCTAssertNotNil(NSSound(data: data), "\(name) should be playable by AppKit")
+        }
+        XCTAssertGreaterThan(reminder.count, click.count, "The reminder clip is longer than the click clip")
+    }
+
+    @Test
+    func testClickingThePetPlaysTheClickSoundWithoutDisturbingTheBreakSound() {
+        let overlay = OverlayController()
+        let harness = makeHarness(overlay: overlay)
+        harness.model.start()
+        defer { harness.model.stop() }
+
+        overlay.petView.onClick?()
+        XCTAssertEqual(harness.sound.petClickPlayCount, 1)
+        XCTAssertEqual(harness.sound.breakReminderPlayCount, 0)
+
+        harness.model.playBreakReminderSound()
+        XCTAssertEqual(harness.sound.breakReminderPlayCount, 1)
+        XCTAssertEqual(harness.sound.petClickPlayCount, 1)
     }
 
     // MARK: - Activity and behaviour

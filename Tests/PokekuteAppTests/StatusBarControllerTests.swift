@@ -91,7 +91,7 @@ import Testing
         XCTAssertTrue(model.breakReminder.isRunning)
         XCTAssertEqual(model.breakReminder.interval, .fortyFiveMinutes)
         XCTAssertEqual(model.settings.breakReminderInterval, .fortyFiveMinutes)
-        XCTAssertEqual(sound.playCount, 0)
+        XCTAssertEqual(sound.breakReminderPlayCount, 0)
 
         controller.menuNeedsUpdate(menu)
         let runningMenu = try #require(menu.items.first { $0.title == "Break Reminder" }?.submenu)
@@ -100,7 +100,7 @@ import Testing
         XCTAssertEqual(runningMenu.items.filter { $0.state == .on }.map(\.title), ["Start 45-Minute Reminder"])
         let testSound = try #require(runningMenu.items.first { $0.title == "Test Pikachu Sound" })
         _ = testSound.target?.perform(testSound.action, with: testSound)
-        XCTAssertEqual(sound.playCount, 1)
+        XCTAssertEqual(sound.breakReminderPlayCount, 1)
         let stop = try #require(runningMenu.items.first { $0.title == "Stop Break Reminder" })
         _ = stop.target?.perform(stop.action, with: stop)
         XCTAssertFalse(model.breakReminder.isRunning)

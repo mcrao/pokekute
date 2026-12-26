@@ -140,7 +140,7 @@ struct SettingsView: View {
                         model.startBreakReminder()
                     }
                 }
-                Button("Test Sound") {
+                Button("Test Pikachu Sound") {
                     model.playBreakReminderSound()
                 }
             }
@@ -148,7 +148,7 @@ struct SettingsView: View {
         } header: {
             Text("Break Reminder")
         } footer: {
-            Text("Runs while Pokekute is open. When time is up, Pikachu cheers and plays its chime to remind you to step away.")
+            Text("Runs while Pokekute is open. When time is up, Pikachu cheers and plays its sound to remind you to step away.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

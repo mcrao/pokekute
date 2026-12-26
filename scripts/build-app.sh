@@ -35,6 +35,18 @@ echo "==> Assembling ${APP}"
 rm -rf "$APP"
 mkdir -p "${APP}/Contents/MacOS" "${APP}/Contents/Resources"
 cp "$BIN" "${APP}/Contents/MacOS/${APP_NAME}"
+RESOURCE_BUNDLE="${BIN_DIR}/${APP_NAME}_${APP_NAME}.bundle"
+if [ ! -d "$RESOURCE_BUNDLE" ]; then
+    echo "error: SwiftPM resource bundle not found at ${RESOURCE_BUNDLE}" >&2
+    exit 1
+fi
+for sound in pikachu pika; do
+    if [ ! -f "${RESOURCE_BUNDLE}/${sound}.wav" ]; then
+        echo "error: bundled sound ${sound}.wav not found in ${RESOURCE_BUNDLE}" >&2
+        exit 1
+    fi
+    cp "${RESOURCE_BUNDLE}/${sound}.wav" "${APP}/Contents/Resources/${sound}.wav"
+done
 
 echo "==> Generating app icon"
 ICONSET="${BUILD_DIR}/AppIcon.iconset"

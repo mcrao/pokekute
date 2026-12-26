@@ -151,6 +151,33 @@ import Testing
     }
 
     @Test
+    func testPetViewClickCallbackFiresOnMouseUpWithoutDrag() throws {
+        _ = NSApplication.shared
+        let overlay = OverlayController()
+        defer { overlay.hideAll() }
+        overlay.showPet(frame: CGRect(x: 100, y: 100, width: 72, height: 72), image: nil)
+        var clicks = 0
+        overlay.onClick = { clicks += 1 }
+        func event(_ type: NSEvent.EventType) -> NSEvent? {
+            NSEvent.mouseEvent(
+                with: type,
+                location: NSPoint(x: 36, y: 36),
+                modifierFlags: [],
+                timestamp: 0,
+                windowNumber: overlay.petPanel.windowNumber,
+                context: nil,
+                eventNumber: 1,
+                clickCount: 1,
+                pressure: 1
+            )
+        }
+        overlay.petView.mouseDown(with: try #require(event(.leftMouseDown)))
+        XCTAssertEqual(clicks, 0, "A click sound waits for mouse-up")
+        overlay.petView.mouseUp(with: try #require(event(.leftMouseUp)))
+        XCTAssertEqual(clicks, 1)
+    }
+
+    @Test
     func testPanelAcceptsMouseOnlyOverOpaquePixelsOrDuringADrag() throws {
         let overlay = OverlayController()
         defer { overlay.hideAll() }
@@ -193,6 +220,10 @@ import Testing
         XCTAssertEqual(moved, [CGPoint(x: 123, y: 456)])
         overlay.petView.onDragEnded?()
         XCTAssertEqual(ended, 1)
+        var clicked = 0
+        overlay.onClick = { clicked += 1 }
+        overlay.petView.onClick?()
+        XCTAssertEqual(clicked, 1, "Pet clicks are forwarded to the app model")
         overlay.updateMouseInteractivity(mouseLocation: CGPoint(x: -500, y: -500))
         XCTAssertTrue(overlay.petPanel.ignoresMouseEvents, "Click-through resumes after the drag ends")
         overlay.updateMouseInteractivity(mouseLocation: opaqueScreen)

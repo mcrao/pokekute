@@ -9,6 +9,8 @@ final class PetView: NSView {
     /// Called with the proposed window origin in screen coordinates as the pointer drags.
     var onDragMoved: ((CGPoint) -> Void)?
     var onDragEnded: (() -> Void)?
+    /// Called on mouse-up only when the pointer stayed within click slop, so dragging stays silent.
+    var onClick: (() -> Void)?
 
     var image: CGImage? {
         didSet {
@@ -20,6 +22,7 @@ final class PetView: NSView {
     private var opaqueMask: (width: Int, height: Int, pixels: [Bool])?
     private var dragStartMouse: NSPoint?
     private var dragStartOrigin: NSPoint?
+    private var didDrag = false
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -61,24 +64,32 @@ final class PetView: NSView {
         guard let window else { return }
         dragStartMouse = NSEvent.mouseLocation
         dragStartOrigin = window.frame.origin
+        didDrag = false
         onDragBegan?()
     }
 
     override func mouseDragged(with event: NSEvent) {
         guard let startMouse = dragStartMouse, let startOrigin = dragStartOrigin else { return }
         let current = NSEvent.mouseLocation
-        let proposed = CGPoint(
-            x: startOrigin.x + current.x - startMouse.x,
-            y: startOrigin.y + current.y - startMouse.y
-        )
+        let dx = current.x - startMouse.x
+        let dy = current.y - startMouse.y
+        if hypot(dx, dy) > 4 {
+            didDrag = true
+        }
+        let proposed = CGPoint(x: startOrigin.x + dx, y: startOrigin.y + dy)
         onDragMoved?(proposed)
     }
 
     override func mouseUp(with event: NSEvent) {
         guard dragStartMouse != nil else { return }
+        let wasClick = !didDrag
         dragStartMouse = nil
         dragStartOrigin = nil
+        didDrag = false
         onDragEnded?()
+        if wasClick {
+            onClick?()
+        }
     }
 
     override func viewDidMoveToWindow() {

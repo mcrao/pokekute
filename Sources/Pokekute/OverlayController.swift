@@ -19,6 +19,7 @@ final class OverlayController {
     var onDragBegan: (() -> Void)?
     var onDragMoved: ((CGPoint) -> Void)?
     var onDragEnded: (() -> Void)?
+    var onClick: (() -> Void)?
 
     init() {
         let petLevel = NSWindow.Level.statusBar
@@ -55,6 +56,9 @@ final class OverlayController {
             self.isDragging = false
             self.onDragEnded?()
             self.updateMouseInteractivity()
+        }
+        view.onClick = { [weak self] in
+            self?.onClick?()
         }
     }
 
