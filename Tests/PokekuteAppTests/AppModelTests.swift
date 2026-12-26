@@ -306,6 +306,41 @@ import UniformTypeIdentifiers
         XCTAssertTrue(harness.model.isTravelling)
     }
 
+    @Test
+    func testTravelDownTheRightEdgeShowsTheRunnerTurnedDownward() throws {
+        let overlay = OverlayController()
+        let screen = TestScreens.notchedBuiltIn()
+        let harness = makeHarness(saved: {
+            var settings = PokekuteSettings()
+            settings.displayID = screen.id
+            return settings
+        }(), screens: [screen], overlay: overlay)
+        harness.model.start()
+        defer { harness.model.stop() }
+        let size = PetSize.medium.points
+        let start = ScenePlanner.plan(screen: screen, perch: .islandLeading, petSize: size).petFrame.origin
+        let destination = ScenePlanner.plan(screen: screen, perch: .cornerTrailing, petSize: size)
+        let plan = try #require(TravelPlan(from: start, to: destination))
+
+        let startedAt = ProcessInfo.processInfo.systemUptime
+        harness.model.selectPerch(.cornerTrailing)
+        harness.model.tick(at: startedAt + plan.duration * 0.95)
+        XCTAssertTrue(harness.model.isTravelling)
+
+        let image = try #require(overlay.petView.image)
+        let bytes = Array((try #require(image.dataProvider?.data)) as Data)
+        let character = PikachuArt.character
+        let walk = character.resolvedClip(for: .walk)
+        let turnedDown = walk.frameIndices.map {
+            PixelRenderer.rgbaBytes(for: character.frames[$0], palette: character.palette, orientation: .down(onRightEdge: true))
+        }
+        XCTAssertTrue(turnedDown.contains(bytes), "Down the right edge should show a clockwise-turned walk frame")
+        let upright = walk.frameIndices.map {
+            PixelRenderer.rgbaBytes(for: character.frames[$0], palette: character.palette)
+        }
+        XCTAssertFalse(upright.contains(bytes), "The runner must not stay upright while descending")
+    }
+
     // MARK: - Free drag
 
     @Test

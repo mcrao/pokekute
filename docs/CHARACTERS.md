@@ -91,7 +91,7 @@ A clip lists frame names and one duration in milliseconds per entry:
 | `sleep` | loop | `idle` |
 | `walk` | loop | `idle` |
 
-One-shot clips fall back to the first frame of the listed clip for the clip's fixed duration. Looping clips use the fallback clip's frames and durations. `idle` is what you see during normal sitting, so make it charming. While travelling between perches Pokekute plays `walk` as a run cycle and mirrors the sprite horizontally to face the travel direction, so a side-facing run cycle (like Pikachu's four-frame crouch, push-off, leap, and landing) reads naturally for both left and right trips.
+One-shot clips fall back to the first frame of the listed clip for the clip's fixed duration. Looping clips use the fallback clip's frames and durations. `idle` is what you see during normal sitting, so make it charming. While travelling between perches Pokekute plays `walk` as a run cycle. A right-facing run cycle (like Pikachu's four-frame crouch, push-off, leap, and landing) is mirrored to run left and turned 90° on vertical stretches, so design it side-on facing right: going left it is flipped, and going up or down a screen edge it is rotated.
 
 ## Minimal character
 

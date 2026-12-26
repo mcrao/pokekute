@@ -327,26 +327,34 @@ import Foundation
     }
 
     @Test
-    func testTravelPlanFacesTheHorizontalDirectionOfEachSegment() throws {
+    func testTravelPlanTurnsTheRunnerToFaceEachVerticalScreenEdge() throws {
         let leftPerch = ScenePlanner.plan(screen: builtIn, perch: .cornerLeading, petSize: 72)
         let rightPerch = ScenePlanner.plan(screen: builtIn, perch: .cornerTrailing, petSize: 72)
         let plan = try XCTUnwrap(TravelPlan(from: rightPerch.origin, to: leftPerch))
         // Up the right edge, across to the left, then down the left edge.
-        XCTAssertEqual(plan.isFacingLeft(at: 0.25), false, "Climbing the right edge keeps facing right")
-        XCTAssertEqual(plan.isFacingLeft(at: 0.5), true, "Across the top strip travels left")
-        XCTAssertEqual(plan.isFacingLeft(at: 0.75), true, "Dropping down the left edge keeps facing left")
+        XCTAssertEqual(plan.orientation(at: 0.25), .up(onRightEdge: true), "Climbing the right edge faces up")
+        XCTAssertEqual(plan.orientation(at: 0.5), .left, "Across the top strip faces left")
+        XCTAssertEqual(plan.orientation(at: 0.75), .down(onRightEdge: false), "Dropping down the left edge faces down")
 
         let reverse = try XCTUnwrap(TravelPlan(from: leftPerch.origin, to: rightPerch))
-        XCTAssertFalse(reverse.isFacingLeft(at: 0.25), "Climbing the left edge has no leftward heading yet")
-        XCTAssertFalse(reverse.isFacingLeft(at: 0.5), "Across the top strip travels right")
-        XCTAssertFalse(reverse.isFacingLeft(at: 0.75), "Dropping down the right edge keeps facing right")
-        XCTAssertFalse(reverse.isFacingLeft(at: 0))
+        XCTAssertEqual(reverse.orientation(at: 0.25), .up(onRightEdge: false), "Climbing the left edge faces up")
+        XCTAssertEqual(reverse.orientation(at: 0.5), .right, "Across the top strip faces right")
+        XCTAssertEqual(reverse.orientation(at: 0.75), .down(onRightEdge: true), "Dropping down the right edge faces down")
+        XCTAssertEqual(reverse.orientation(at: 0), .up(onRightEdge: false), "A route starting upward already faces up")
 
-        let stationary = try XCTUnwrap(TravelPlan(from: leftPerch.origin, to: leftPerch))
-        XCTAssertFalse(stationary.isFacingLeft(at: 0.5))
+        let island = ScenePlanner.plan(screen: builtIn, perch: .islandLeading, petSize: 72)
+        let stationary = try XCTUnwrap(TravelPlan(from: island.origin, to: island))
+        XCTAssertEqual(stationary.orientation(at: 0.5), .right)
+
         let straightUp = try XCTUnwrap(TravelPlan(from: CGPoint(x: leftPerch.origin.x, y: 0), to: leftPerch))
         XCTAssertTrue(straightUp.waypoints.allSatisfy { $0.x == leftPerch.origin.x })
-        XCTAssertFalse(straightUp.isFacingLeft(at: 0.5), "A purely vertical route has no horizontal heading")
+        XCTAssertEqual(straightUp.orientation(at: 0.5), .up(onRightEdge: false), "A vertical climb on the left faces up")
+
+        let straightDown = try XCTUnwrap(TravelPlan(
+            from: CGPoint(x: rightPerch.origin.x, y: builtIn.frame.maxY), to: rightPerch
+        ))
+        XCTAssertTrue(straightDown.waypoints.allSatisfy { $0.x == rightPerch.origin.x })
+        XCTAssertEqual(straightDown.orientation(at: 0.5), .down(onRightEdge: true), "A vertical drop on the right faces down")
     }
 
     @Test

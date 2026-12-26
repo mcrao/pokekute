@@ -6,21 +6,32 @@ import UniformTypeIdentifiers
 /// Converts palette-indexed frames into images. All scaling is nearest-neighbour.
 public enum PixelRenderer {
     /// Bitmap-ready RGBA bytes (premultiplied alpha, row-major, top-left origin).
-    /// `mirrored` flips the image left-to-right without touching the underlying frame.
+    /// `orientation` mirrors and turns the frame for its direction of travel without changing it.
     public static func rgbaBytes(
         for frame: SpriteFrame,
         palette: PixelPalette,
         background: PixelColor? = nil,
-        mirrored: Bool = false
+        orientation: SpriteOrientation = .right
     ) -> [UInt8] {
-        var bytes = [UInt8](repeating: 0, count: frame.width * frame.height * 4)
+        let turns = orientation.quarterTurnsClockwise
+        let mirrored = orientation.isMirrored
+        let outputWidth = turns % 2 == 0 ? frame.width : frame.height
+        let outputHeight = turns % 2 == 0 ? frame.height : frame.width
+        var bytes = [UInt8](repeating: 0, count: outputWidth * outputHeight * 4)
         let backgroundIsOpaque = background.map { $0.a == 255 } ?? false
-        for y in 0..<frame.height {
-            for x in 0..<frame.width {
-                let sourceX = mirrored ? frame.width - 1 - x : x
-                let pixelIndex = y * frame.width + sourceX
+        for y in 0..<outputHeight {
+            for x in 0..<outputWidth {
+                let source: (x: Int, y: Int)
+                switch turns {
+                case 1: source = (y, frame.height - 1 - x)
+                case 2: source = (frame.width - 1 - x, frame.height - 1 - y)
+                case 3: source = (frame.width - 1 - y, x)
+                default: source = (x, y)
+                }
+                let sourceX = mirrored ? frame.width - 1 - source.x : source.x
+                let pixelIndex = source.y * frame.width + sourceX
                 let color = palette[Int(frame.pixels[pixelIndex])]
-                let offset = (y * frame.width + x) * 4
+                let offset = (y * outputWidth + x) * 4
                 if let background, color.a == 0 {
                     bytes[offset] = background.r
                     bytes[offset + 1] = background.g
@@ -50,17 +61,20 @@ public enum PixelRenderer {
         for frame: SpriteFrame,
         palette: PixelPalette,
         background: PixelColor? = nil,
-        mirrored: Bool = false
+        orientation: SpriteOrientation = .right
     ) -> CGImage? {
-        let bytes = rgbaBytes(for: frame, palette: palette, background: background, mirrored: mirrored)
+        let bytes = rgbaBytes(for: frame, palette: palette, background: background, orientation: orientation)
+        let turns = orientation.quarterTurnsClockwise
+        let outputWidth = turns % 2 == 0 ? frame.width : frame.height
+        let outputHeight = turns % 2 == 0 ? frame.height : frame.width
         guard let provider = CGDataProvider(data: Data(bytes) as CFData) else { return nil }
         let bitmapInfo = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue)
         return CGImage(
-            width: frame.width,
-            height: frame.height,
+            width: outputWidth,
+            height: outputHeight,
             bitsPerComponent: 8,
             bitsPerPixel: 32,
-            bytesPerRow: frame.width * 4,
+            bytesPerRow: outputWidth * 4,
             space: CGColorSpaceCreateDeviceRGB(),
             bitmapInfo: bitmapInfo,
             provider: provider,

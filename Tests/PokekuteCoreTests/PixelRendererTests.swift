@@ -21,10 +21,54 @@ import Foundation
     @Test
     func testMirroredRenderingFlipsPixelsLeftToRight() throws {
         let frame = try SpriteFrame(width: 3, height: 1, pixels: [1, 2, 0])
-        let bytes = PixelRenderer.rgbaBytes(for: frame, palette: palette, mirrored: true)
+        let bytes = PixelRenderer.rgbaBytes(for: frame, palette: palette, orientation: .left)
         XCTAssertEqual(Array(bytes[0..<4]), [0, 0, 0, 0])
         XCTAssertEqual(Array(bytes[4..<8]), [0x20, 0x30, 0x40, 0xFF])
         XCTAssertEqual(Array(bytes[8..<12]), [0xFF, 0x80, 0x40, 0xFF])
+    }
+
+    @Test
+    func testVerticalOrientationsTurnQuarterTurnsAndDifferByScreenEdge() throws {
+        // Top row orange, blue; bottom row transparent, blue.
+        let frame = try SpriteFrame(width: 2, height: 2, pixels: [1, 2, 0, 2])
+        let colors: [(UInt8, UInt8, UInt8, UInt8)] = [
+            (0, 0, 0, 0),
+            (0xFF, 0x80, 0x40, 0xFF),
+            (0x20, 0x30, 0x40, 0xFF),
+        ]
+        func layout(_ orientation: SpriteOrientation) -> [UInt8] {
+            let bytes = PixelRenderer.rgbaBytes(for: frame, palette: palette, orientation: orientation)
+            return stride(from: 0, to: bytes.count, by: 4).map { offset in
+                let pixel = Array(bytes[offset..<offset + 4])
+                return UInt8(colors.firstIndex { pixel == [$0.0, $0.1, $0.2, $0.3] } ?? 0)
+            }
+        }
+
+        XCTAssertEqual(layout(.right), [1, 2, 0, 2])
+        XCTAssertEqual(layout(.left), [2, 1, 2, 0])
+        XCTAssertEqual(layout(.down(onRightEdge: true)), [0, 1, 2, 2], "Right-facing art turns clockwise to go down")
+        XCTAssertEqual(layout(.down(onRightEdge: false)), [1, 0, 2, 2], "Left-facing art turns counterclockwise to go down")
+        XCTAssertEqual(layout(.up(onRightEdge: true)), [2, 2, 1, 0], "Right-facing art turns counterclockwise to go up")
+        XCTAssertEqual(layout(.up(onRightEdge: false)), [2, 2, 0, 1], "Left-facing art turns clockwise to go up")
+
+        let rotated = try XCTUnwrap(PixelRenderer.cgImage(for: frame, palette: palette, orientation: .down(onRightEdge: true)))
+        XCTAssertEqual(rotated.width, 2)
+        XCTAssertEqual(rotated.height, 2)
+    }
+
+    @Test
+    func testRotatingANonSquareFrameSwapsItsDimensions() throws {
+        let frame = try SpriteFrame(width: 3, height: 1, pixels: [1, 2, 0])
+        let image = try XCTUnwrap(PixelRenderer.cgImage(for: frame, palette: palette, orientation: .down(onRightEdge: true)))
+        XCTAssertEqual(image.width, 1)
+        XCTAssertEqual(image.height, 3)
+        let up = PixelRenderer.rgbaBytes(for: frame, palette: palette, orientation: .up(onRightEdge: false))
+        XCTAssertEqual(up.count, 1 * 3 * 4, "A rotated 3×1 frame occupies a 1×3 output buffer")
+        // Clockwise turn of the horizontal bar [orange, blue, clear] gives a top-to-bottom column.
+        let down = PixelRenderer.rgbaBytes(for: frame, palette: palette, orientation: .down(onRightEdge: true))
+        XCTAssertEqual(Array(down[0..<4]), [0xFF, 0x80, 0x40, 0xFF])
+        XCTAssertEqual(Array(down[4..<8]), [0x20, 0x30, 0x40, 0xFF])
+        XCTAssertEqual(Array(down[8..<12]), [0, 0, 0, 0])
     }
 
     @Test

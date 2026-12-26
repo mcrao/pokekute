@@ -10,7 +10,7 @@ Pokekute is a native macOS menu-bar companion: a pixel-art Pikachu that lives be
 
 ### R1 — Character and animation
 - R1.1 Ships with a built-in Pikachu drawn as original 48×48 palette-indexed pixel art.
-- R1.2 Animated clips: idle (breathing/tail), blink, ear twitch, wink, tail wag, typing, frenzy, cheer, sleep, and walk. Built-in Pikachu uses `walk` as a four-frame side-profile run cycle (crouch, push-off, stretched airborne leap, landing) with full-body silhouette changes, ears swept back, and tail trailing; it is mirrored horizontally to face the direction of travel.
+- R1.2 Animated clips: idle (breathing/tail), blink, ear twitch, wink, tail wag, typing, frenzy, cheer, sleep, and walk. Built-in Pikachu uses `walk` as a four-frame side-profile run cycle (crouch, push-off, stretched airborne leap, landing) with full-body silhouette changes, ears swept back, and tail trailing. During travel the sprite mirrors to run left or right, and turns a quarter turn on vertical stretches so it runs down or up the screen edge it is on (clockwise on the right edge, counterclockwise on the left edge when descending, with matching upward turns).
 - R1.3 Sprites render crisp with nearest-neighbour scaling; sizes are small (48 pt), medium (72 pt, default), and large (96 pt) for built-in and custom characters alike.
 - R1.4 Every frame and clip is valid: the canvas is square (8–64 px per side), dimensions match, palette indices resolve, durations are positive, and a clip does not repeat a frame.
 
@@ -30,7 +30,7 @@ Pokekute is a native macOS menu-bar companion: a pixel-art Pikachu that lives be
 - R3.3 On displays without a notch, island perches show a simulated black pill at top centre; Pikachu passes behind it while travelling.
 - R3.4 Corner perches stay inside `visibleFrame` with margins, avoiding Dock and menu bar.
 - R3.5 The pet window is transparent, borderless, non-activating, joins all spaces, and stays out of full-screen Spaces by default. It is click-through except over the current frame's opaque pet pixels, where a mouse drag can begin (`acceptsFirstMouse` is true so the first click works without activating the app). An opt-in setting allows showing over full-screen apps.
-- R3.6 Changing perch or moving to the next perch animates travel along the screen perimeter using the `walk` run cycle mirrored to face the travel direction; display, size, or screen-layout changes snap cleanly to the new placement.
+- R3.6 Changing perch or moving to the next perch animates travel along the screen perimeter using the `walk` run cycle, mirrored on horizontal stretches and turned 90° on vertical stretches to face down or up the screen edge; display, size, or screen-layout changes snap cleanly to the new placement.
 - R3.9 Dragging the pet cancels any travel in progress and pins it where it was caught. The dragged position is clamped to the screen under its centre (it may cross onto another display) and is kept in memory only; the simulated island pill is hidden while the pet is at a free position. The next manual or automatic move starts from the free position, clears it, and travels to the next perch. Changing size, display, or connected-screen geometry clears the free position and snaps to the planned perch. A click without movement leaves the pet on its perch.
 - R3.7 A display can be chosen in settings (automatic prefers a built-in notched display, then main). Disconnecting a display falls back to automatic and re-plans.
 - R3.8 Screen parameter changes re-plan placement without restarting.
@@ -66,6 +66,6 @@ Pokekute is a native macOS menu-bar companion: a pixel-art Pikachu that lives be
 - Event taps / Input Monitoring, per-key tap-left/tap-right animation, audio, multiple simultaneous pets, a full character/frame editor or marketplace, automatic background removal from arbitrary photos, Developer ID notarization, Intel-specific verification.
 
 ## Verification
-- Unit tests cover character/loader validation, pixel rendering and mirroring, run-cycle frames, activity detection, brain transitions and determinism, placement/travel geometry and facing, display resolution, settings, character library, and image-to-character conversion. App tests cover opaque-pixel hit testing, drag/clamping/free-position behaviour, and the image-import bundle flow.
+- Unit tests cover character/loader validation, pixel rendering, mirroring and quarter-turn orientations, run-cycle frames, activity detection, brain transitions and determinism, placement/travel geometry and facing, display resolution, settings, character library, and image-to-character conversion. App tests cover opaque-pixel hit testing, drag/clamping/free-position behaviour, and the image-import bundle flow.
 - A CLI preview export renders all clips for visual inspection.
 - `scripts/smoke-test.sh` (`make smoke`) verifies the built app starts, shows its overlay window, and quits cleanly.

@@ -5,6 +5,13 @@ import Foundation
 import PokekuteCore
 import UniformTypeIdentifiers
 
+/// Cache key for a rendered frame: orientation changes swap the cached image at corners.
+private struct ImageCacheKey: Hashable {
+    let characterID: String
+    let frameIndex: Int
+    let orientation: SpriteOrientation
+}
+
 /// The app's main-actor coordinator: owns persisted settings, the pet brain, travel state, and
 /// pushes frames/geometry to the overlay adapter. All behaviour rules live in `PokekuteCore`.
 @MainActor
@@ -42,8 +49,7 @@ final class AppModel: NSObject, ObservableObject {
     /// Non-nil while the pet sits at a spot the user dragged it to; cleared by the next travel.
     private var freeOrigin: CGPoint?
     private var isDraggingPet = false
-    private var imageCache: [String: [Int: CGImage]] = [:]
-    private var mirroredImageCache: [String: [Int: CGImage]] = [:]
+    private var imageCache: [ImageCacheKey: CGImage] = [:]
     private var timer: Timer?
     private var isStarted = false
 
@@ -183,7 +189,7 @@ final class AppModel: NSObject, ObservableObject {
 
         let frameIndex: Int
         let frame: CGRect
-        let mirrored: Bool
+        let orientation: SpriteOrientation
         if let active = travel {
             let elapsed = max(0, now - active.startedAt)
             let resolved = currentCharacter.resolvedClip(for: .walk)
@@ -191,7 +197,7 @@ final class AppModel: NSObject, ObservableObject {
             let progress = active.plan.duration > 0 ? elapsed / active.plan.duration : 1
             let origin = active.plan.origin(at: progress)
             frame = CGRect(origin: origin, size: active.destination.petFrame.size)
-            mirrored = active.plan.isFacingLeft(at: progress)
+            orientation = active.plan.orientation(at: progress)
         } else {
             frameIndex = petState.frameIndex
             guard let placement = currentPlacement else { return }
@@ -201,33 +207,26 @@ final class AppModel: NSObject, ObservableObject {
             } else {
                 frame = placement.petFrame
             }
-            mirrored = false
+            orientation = .right
         }
 
         let safeIndex = currentCharacter.frames.indices.contains(frameIndex) ? frameIndex : 0
-        let image = image(for: currentCharacter, frameIndex: safeIndex, mirrored: mirrored)
+        let image = image(for: currentCharacter, frameIndex: safeIndex, orientation: orientation)
         overlay?.showPet(frame: frame, image: image)
         let showsPill = travel != nil || (freeOrigin == nil && settings.perch.isIsland)
         overlay?.syncPill(screen: screen, visible: showsPill)
     }
 
-    private func image(for character: Character, frameIndex: Int, mirrored: Bool) -> CGImage? {
-        if mirrored {
-            if let cached = mirroredImageCache[character.id]?[frameIndex] { return cached }
-        } else if let cached = imageCache[character.id]?[frameIndex] {
-            return cached
-        }
+    private func image(for character: Character, frameIndex: Int, orientation: SpriteOrientation) -> CGImage? {
+        let key = ImageCacheKey(characterID: character.id, frameIndex: frameIndex, orientation: orientation)
+        if let cached = imageCache[key] { return cached }
         guard character.frames.indices.contains(frameIndex),
               let rendered = PixelRenderer.cgImage(
-                for: character.frames[frameIndex], palette: character.palette, mirrored: mirrored
+                for: character.frames[frameIndex], palette: character.palette, orientation: orientation
               ) else {
             return nil
         }
-        if mirrored {
-            mirroredImageCache[character.id, default: [:]][frameIndex] = rendered
-        } else {
-            imageCache[character.id, default: [:]][frameIndex] = rendered
-        }
+        imageCache[key] = rendered
         return rendered
     }
 
@@ -605,7 +604,6 @@ final class AppModel: NSObject, ObservableObject {
         let wasSleeping = petState.isSleeping
         currentCharacter = character
         imageCache.removeAll(keepingCapacity: true)
-        mirroredImageCache.removeAll(keepingCapacity: true)
         brain = PetBrain(character: character, config: settings.behaviorConfig)
         if wasSleeping {
             brain.queue(.toggleNap)
