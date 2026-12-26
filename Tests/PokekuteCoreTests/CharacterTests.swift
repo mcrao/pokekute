@@ -57,6 +57,47 @@ import Foundation
     }
 
     @Test
+    func testBuiltInPikachuWalkIsAFourFrameSideProfileRunCycle() {
+        let pikachu = PikachuArt.character
+        let walk = pikachu.resolvedClip(for: .walk)
+        XCTAssertEqual(walk.frameIndices.count, 4)
+        XCTAssertEqual(Set(walk.frameIndices).count, 4, "Every run frame should be a distinct pose")
+        XCTAssertEqual(walk.durations, [0.085, 0.075, 0.095, 0.075])
+
+        let frames = walk.frameIndices.map { pikachu.frames[$0] }
+        func opaqueBounds(_ frame: SpriteFrame) -> (minX: Int, maxX: Int, minY: Int, maxY: Int, count: Int) {
+            var minX = 48, maxX = -1, minY = 48, maxY = -1, count = 0
+            for y in 0..<48 {
+                for x in 0..<48 where frame.index(x: x, y: y) != 0 {
+                    minX = min(minX, x); maxX = max(maxX, x)
+                    minY = min(minY, y); maxY = max(maxY, y)
+                    count += 1
+                }
+            }
+            return (minX, maxX, minY, maxY, count)
+        }
+        let bounds = frames.map(opaqueBounds)
+        let stretches = bounds.map { $0.maxX - $0.minX }
+        XCTAssertGreaterThan(stretches[2], stretches[0], "The airborne frame is stretched longer than the crouch")
+        XCTAssertGreaterThan(stretches[1], stretches[0], "Push-off extends the legs beyond the crouch")
+        XCTAssertLessThan(bounds[0].minY, bounds[2].minY + 4, "The swept ears stay high in every run pose")
+        for index in 0..<3 {
+            XCTAssertNotEqual(frames[index], frames[index + 1], "Run frames \(index) and \(index + 1) must differ")
+        }
+        for (index, frame) in frames.enumerated() {
+            // Side profile: the tail blade sits in the upper-left and the red cheek near the right.
+            var tailPixels = 0
+            for y in 3..<12 {
+                for x in 1..<17 where frame.index(x: x, y: y) != 0 { tailPixels += 1 }
+            }
+            XCTAssertGreaterThan(tailPixels, 40, "Frame \(index) should show a tail trailing behind")
+            XCTAssertEqual(frame.pixels[0], 0)
+            XCTAssertEqual(frame.pixels[47], 0)
+            XCTAssertEqual(bounds[index].count > 300, true, "Frame \(index) should read as a full silhouette")
+        }
+    }
+
+    @Test
     func testBuiltInPikachuUsesTransparentBackgroundAndOpaqueSilhouette() {
         let pikachu = PikachuArt.character
         let idle = pikachu.resolvedClip(for: .idle)
@@ -179,7 +220,6 @@ import Foundation
 
     @Test
     func testInitRejectsFramesWithNoArtwork() throws {
-        let frame = try Fixtures.frame()
         let clip = AnimationClip(frameIndices: [0], frameDurations: [0.2])
         XCTAssertThrowsError(try Character(
             id: "mini", name: "Mini", width: 8, height: 8, palette: Fixtures.palette,

@@ -49,8 +49,8 @@ import Testing
     @Test
     func testPetSizePointsAndSettingTitlesArePopulated() {
         XCTAssertEqual(PetSize.small.points, 48)
-        XCTAssertEqual(PetSize.medium.points, 96)
-        XCTAssertEqual(PetSize.large.points, 144)
+        XCTAssertEqual(PetSize.medium.points, 72)
+        XCTAssertEqual(PetSize.large.points, 96)
         XCTAssertTrue(PetSize.allCases.allSatisfy { !$0.title.isEmpty })
         XCTAssertTrue(NapTimeout.allCases.allSatisfy { !$0.title.isEmpty })
         XCTAssertTrue(RoamInterval.allCases.allSatisfy { !$0.title.isEmpty })

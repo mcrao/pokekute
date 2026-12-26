@@ -196,7 +196,7 @@ import Foundation
 
     @Test
     func testPetSizesFromSettingsProduceSquareFrames() {
-        for (size, points) in [(PetSize.small, CGFloat(48)), (.medium, 96), (.large, 144)] {
+        for (size, points) in [(PetSize.small, CGFloat(48)), (.medium, 72), (.large, 96)] {
             for perch in Perch.allCases {
                 let placement = ScenePlanner.plan(screen: builtIn, perch: perch, petSize: size.points)
                 XCTAssertEqual(placement.petFrame.width, points)
@@ -324,6 +324,29 @@ import Foundation
         XCTAssertEqual(plan.totalDistance, 0)
         XCTAssertEqual(plan.duration, 0.65, accuracy: 0.0001)
         XCTAssertEqual(plan.origin(at: 0.5), destination.origin)
+    }
+
+    @Test
+    func testTravelPlanFacesTheHorizontalDirectionOfEachSegment() throws {
+        let leftPerch = ScenePlanner.plan(screen: builtIn, perch: .cornerLeading, petSize: 72)
+        let rightPerch = ScenePlanner.plan(screen: builtIn, perch: .cornerTrailing, petSize: 72)
+        let plan = try XCTUnwrap(TravelPlan(from: rightPerch.origin, to: leftPerch))
+        // Up the right edge, across to the left, then down the left edge.
+        XCTAssertEqual(plan.isFacingLeft(at: 0.25), false, "Climbing the right edge keeps facing right")
+        XCTAssertEqual(plan.isFacingLeft(at: 0.5), true, "Across the top strip travels left")
+        XCTAssertEqual(plan.isFacingLeft(at: 0.75), true, "Dropping down the left edge keeps facing left")
+
+        let reverse = try XCTUnwrap(TravelPlan(from: leftPerch.origin, to: rightPerch))
+        XCTAssertFalse(reverse.isFacingLeft(at: 0.25), "Climbing the left edge has no leftward heading yet")
+        XCTAssertFalse(reverse.isFacingLeft(at: 0.5), "Across the top strip travels right")
+        XCTAssertFalse(reverse.isFacingLeft(at: 0.75), "Dropping down the right edge keeps facing right")
+        XCTAssertFalse(reverse.isFacingLeft(at: 0))
+
+        let stationary = try XCTUnwrap(TravelPlan(from: leftPerch.origin, to: leftPerch))
+        XCTAssertFalse(stationary.isFacingLeft(at: 0.5))
+        let straightUp = try XCTUnwrap(TravelPlan(from: CGPoint(x: leftPerch.origin.x, y: 0), to: leftPerch))
+        XCTAssertTrue(straightUp.waypoints.allSatisfy { $0.x == leftPerch.origin.x })
+        XCTAssertFalse(straightUp.isFacingLeft(at: 0.5), "A purely vertical route has no horizontal heading")
     }
 
     @Test

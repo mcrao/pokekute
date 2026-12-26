@@ -54,7 +54,11 @@ import Testing
         XCTAssertEqual(perchMenu.items.first { $0.state == .on }?.title, Perch.islandLeading.title)
 
         let characterMenu = try #require(menu.items.first { $0.title == "Character" }?.submenu)
-        XCTAssertEqual(characterMenu.items.map(\.title), ["Pikachu", "", "Reveal Characters Folder…"])
+        XCTAssertEqual(characterMenu.items.map(\.title), [
+            "Pikachu", "",
+            "Add Character from Image…", "How to Add Characters…", "",
+            "Reveal Characters Folder…", "Reload Characters",
+        ])
 
         let launchLogin = try #require(menu.items.first { $0.title == "Launch at Login" })
         XCTAssertEqual(launchLogin.state, .off)

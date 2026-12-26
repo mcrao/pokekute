@@ -113,4 +113,89 @@ import Testing
         XCTAssertNil(view?.hitTest(CGPoint(x: 48, y: 48)))
         XCTAssertEqual(view?.layer?.contentsScale, overlay.petPanel.backingScaleFactor)
     }
+
+    @Test
+    func testPetViewClaimsOnlyOpaqueArtPixels() throws {
+        let character = PikachuArt.character
+        let frame = character.frames[character.resolvedClip(for: .idle).frameIndices[0]]
+        let image = try #require(PixelRenderer.cgImage(for: frame, palette: character.palette))
+        let container = NSView(frame: CGRect(x: 0, y: 0, width: 120, height: 120))
+        let pet = PetView(frame: CGRect(x: 24, y: 24, width: 48, height: 48))
+        pet.image = image
+        container.addSubview(pet)
+        defer { pet.removeFromSuperview() }
+
+        XCTAssertTrue(pet.acceptsFirstMouse(for: nil))
+        XCTAssertFalse(pet.acceptsFirstResponder)
+
+        let opaqueIndex = try #require(frame.pixels.firstIndex { $0 != 0 })
+        let opaqueLocal = NSPoint(
+            x: CGFloat(opaqueIndex % 48) + 0.5,
+            y: 48 - (CGFloat(opaqueIndex / 48) + 0.5)
+        )
+        XCTAssertTrue(pet.isOpaque(at: opaqueLocal))
+        XCTAssertTrue(pet.hitTest(NSPoint(x: pet.frame.minX + opaqueLocal.x, y: pet.frame.minY + opaqueLocal.y)) === pet)
+
+        let transparentIndex = try #require(frame.pixels.firstIndex { $0 == 0 })
+        let transparentLocal = NSPoint(
+            x: CGFloat(transparentIndex % 48) + 0.5,
+            y: 48 - (CGFloat(transparentIndex / 48) + 0.5)
+        )
+        XCTAssertFalse(pet.isOpaque(at: transparentLocal))
+        XCTAssertNil(pet.hitTest(NSPoint(
+            x: pet.frame.minX + transparentLocal.x,
+            y: pet.frame.minY + transparentLocal.y
+        )))
+        XCTAssertFalse(pet.isOpaque(at: NSPoint(x: -1, y: 10)))
+        XCTAssertFalse(pet.isOpaque(at: NSPoint(x: 49, y: 10)))
+    }
+
+    @Test
+    func testPanelAcceptsMouseOnlyOverOpaquePixelsOrDuringADrag() throws {
+        let overlay = OverlayController()
+        defer { overlay.hideAll() }
+        let character = PikachuArt.character
+        let frame = character.frames[character.resolvedClip(for: .idle).frameIndices[0]]
+        let image = try #require(PixelRenderer.cgImage(for: frame, palette: character.palette))
+        let petFrame = CGRect(x: 200, y: 200, width: 72, height: 72)
+        overlay.showPet(frame: petFrame, image: image)
+
+        let opaqueIndex = try #require(frame.pixels.firstIndex { $0 != 0 })
+        let opaqueScreen = CGPoint(
+            x: petFrame.minX + (CGFloat(opaqueIndex % 48) + 0.5) / 48 * petFrame.width,
+            y: petFrame.minY + petFrame.height - (CGFloat(opaqueIndex / 48) + 0.5) / 48 * petFrame.height
+        )
+        let transparentIndex = try #require(frame.pixels.firstIndex { $0 == 0 })
+        let transparentScreen = CGPoint(
+            x: petFrame.minX + (CGFloat(transparentIndex % 48) + 0.5) / 48 * petFrame.width,
+            y: petFrame.minY + petFrame.height - (CGFloat(transparentIndex / 48) + 0.5) / 48 * petFrame.height
+        )
+
+        overlay.updateMouseInteractivity(mouseLocation: opaqueScreen)
+        XCTAssertFalse(overlay.petPanel.ignoresMouseEvents, "Opaque pet pixels accept drags")
+        overlay.updateMouseInteractivity(mouseLocation: transparentScreen)
+        XCTAssertTrue(overlay.petPanel.ignoresMouseEvents, "Transparent pixels stay click-through")
+        overlay.updateMouseInteractivity(mouseLocation: CGPoint(x: 1000, y: 1000))
+        XCTAssertTrue(overlay.petPanel.ignoresMouseEvents, "Outside the pet stays click-through")
+
+        var began = 0
+        var ended = 0
+        var moved: [CGPoint] = []
+        overlay.onDragBegan = { began += 1 }
+        overlay.onDragMoved = { moved.append($0) }
+        overlay.onDragEnded = { ended += 1 }
+        overlay.petView.onDragBegan?()
+        XCTAssertEqual(began, 1)
+        XCTAssertFalse(overlay.petPanel.ignoresMouseEvents, "A drag keeps receiving events even away from opaque pixels")
+        overlay.updateMouseInteractivity(mouseLocation: CGPoint(x: -500, y: -500))
+        XCTAssertFalse(overlay.petPanel.ignoresMouseEvents)
+        overlay.petView.onDragMoved?(CGPoint(x: 123, y: 456))
+        XCTAssertEqual(moved, [CGPoint(x: 123, y: 456)])
+        overlay.petView.onDragEnded?()
+        XCTAssertEqual(ended, 1)
+        overlay.updateMouseInteractivity(mouseLocation: CGPoint(x: -500, y: -500))
+        XCTAssertTrue(overlay.petPanel.ignoresMouseEvents, "Click-through resumes after the drag ends")
+        overlay.updateMouseInteractivity(mouseLocation: opaqueScreen)
+        XCTAssertFalse(overlay.petPanel.ignoresMouseEvents)
+    }
 }

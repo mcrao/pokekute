@@ -1,14 +1,25 @@
 import AppKit
 import CoreGraphics
 
-/// Layer-backed view that shows one pixel-art frame with nearest-neighbour scaling.
+/// Layer-backed view that shows one pixel-art frame with nearest-neighbour scaling and handles
+/// dragging only on the opaque pixels of the current frame.
 @MainActor
 final class PetView: NSView {
+    var onDragBegan: (() -> Void)?
+    /// Called with the proposed window origin in screen coordinates as the pointer drags.
+    var onDragMoved: ((CGPoint) -> Void)?
+    var onDragEnded: (() -> Void)?
+
     var image: CGImage? {
         didSet {
             applyImage()
+            rebuildOpaqueMask()
         }
     }
+
+    private var opaqueMask: (width: Int, height: Int, pixels: [Bool])?
+    private var dragStartMouse: NSPoint?
+    private var dragStartOrigin: NSPoint?
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -23,9 +34,51 @@ final class PetView: NSView {
 
     override var isOpaque: Bool { false }
     override var acceptsFirstResponder: Bool { false }
+    override var mouseDownCanMoveWindow: Bool { false }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        true
+    }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
-        nil
+        // `point` arrives in the superview's coordinates; a content view's superview is the window frame.
+        let local = superview.map { convert(point, from: $0) } ?? convert(point, from: nil)
+        return isOpaque(at: local) ? self : nil
+    }
+
+    /// True when `point` (view coordinates, bottom-left origin) lands on a non-transparent art pixel.
+    func isOpaque(at point: NSPoint) -> Bool {
+        guard let mask = opaqueMask, bounds.width > 0, bounds.height > 0 else { return false }
+        let unitX = point.x / bounds.width
+        let unitY = 1 - point.y / bounds.height
+        guard unitX >= 0, unitX < 1, unitY >= 0, unitY < 1 else { return false }
+        let pixelX = min(mask.width - 1, max(0, Int(unitX * CGFloat(mask.width))))
+        let pixelY = min(mask.height - 1, max(0, Int(unitY * CGFloat(mask.height))))
+        return mask.pixels[pixelY * mask.width + pixelX]
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        guard let window else { return }
+        dragStartMouse = NSEvent.mouseLocation
+        dragStartOrigin = window.frame.origin
+        onDragBegan?()
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let startMouse = dragStartMouse, let startOrigin = dragStartOrigin else { return }
+        let current = NSEvent.mouseLocation
+        let proposed = CGPoint(
+            x: startOrigin.x + current.x - startMouse.x,
+            y: startOrigin.y + current.y - startMouse.y
+        )
+        onDragMoved?(proposed)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard dragStartMouse != nil else { return }
+        dragStartMouse = nil
+        dragStartOrigin = nil
+        onDragEnded?()
     }
 
     override func viewDidMoveToWindow() {
@@ -61,5 +114,33 @@ final class PetView: NSView {
 
     private func applyImage() {
         layer?.contents = image
+    }
+
+    /// Samples the alpha channel once per frame so hover and click-through tests are cheap.
+    private func rebuildOpaqueMask() {
+        guard let image,
+              image.bitsPerPixel == 32,
+              let data = image.dataProvider?.data else {
+            opaqueMask = nil
+            return
+        }
+        let length = CFDataGetLength(data)
+        guard let bytes = CFDataGetBytePtr(data) else {
+            opaqueMask = nil
+            return
+        }
+        let width = image.width
+        let height = image.height
+        var pixels = [Bool](repeating: false, count: width * height)
+        for y in 0..<height {
+            let rowOffset = y * image.bytesPerRow
+            for x in 0..<width {
+                let alphaOffset = rowOffset + x * 4 + 3
+                if alphaOffset < length {
+                    pixels[y * width + x] = bytes[alphaOffset] > 0
+                }
+            }
+        }
+        opaqueMask = (width, height, pixels)
     }
 }

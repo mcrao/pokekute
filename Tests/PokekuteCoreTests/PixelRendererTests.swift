@@ -19,6 +19,15 @@ import Foundation
     }
 
     @Test
+    func testMirroredRenderingFlipsPixelsLeftToRight() throws {
+        let frame = try SpriteFrame(width: 3, height: 1, pixels: [1, 2, 0])
+        let bytes = PixelRenderer.rgbaBytes(for: frame, palette: palette, mirrored: true)
+        XCTAssertEqual(Array(bytes[0..<4]), [0, 0, 0, 0])
+        XCTAssertEqual(Array(bytes[4..<8]), [0x20, 0x30, 0x40, 0xFF])
+        XCTAssertEqual(Array(bytes[8..<12]), [0xFF, 0x80, 0x40, 0xFF])
+    }
+
+    @Test
     func testRGBAExpansionCompositesOverBackground() throws {
         let frame = try SpriteFrame(width: 2, height: 1, pixels: [0, 1])
         let background = PixelColor(hex: "#102030")!

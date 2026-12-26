@@ -6,12 +6,13 @@ public enum PetSize: String, Codable, CaseIterable, Sendable {
     case medium
     case large
 
-    /// Integer multiples of the default 48-pixel canvas keep every art pixel square.
+    /// Displayed edge length in points for every character, including custom and imported ones.
+    /// Medium is 72 pt (48 canvas pixels at 1.5× or 24 at 3×) so the pet stays compact beside the notch.
     public var points: CGFloat {
         switch self {
         case .small: return 48
-        case .medium: return 96
-        case .large: return 144
+        case .medium: return 72
+        case .large: return 96
         }
     }
 

@@ -89,7 +89,11 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             submenu.addItem(item)
         }
         submenu.addItem(.separator())
+        submenu.addItem(actionItem("Add Character from Image…", action: #selector(addCharacterFromImage)))
+        submenu.addItem(actionItem("How to Add Characters…", action: #selector(showCharacterHelp)))
+        submenu.addItem(.separator())
         submenu.addItem(actionItem("Reveal Characters Folder…", action: #selector(revealCharactersFolder)))
+        submenu.addItem(actionItem("Reload Characters", action: #selector(reloadCharacters)))
         root.submenu = submenu
         return root
     }
@@ -129,8 +133,20 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         model.selectCharacter(id)
     }
 
+    @objc private func addCharacterFromImage() {
+        model.addCharacterFromImage()
+    }
+
+    @objc private func showCharacterHelp() {
+        model.showCharacterHelp()
+    }
+
     @objc private func revealCharactersFolder() {
         model.revealCharactersFolder()
+    }
+
+    @objc private func reloadCharacters() {
+        model.reloadCharacters()
     }
 
     @objc private func toggleVisibility() {

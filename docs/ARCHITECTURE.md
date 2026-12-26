@@ -15,14 +15,15 @@ Sources/
 | Area | Types | Responsibility |
 | --- | --- | --- |
 | Character model | `Character`, `SpriteFrame`, `PixelPalette`, `AnimationClip`, `ResolvedClip`, `ClipKind` | Validated palette-indexed art and clips; resolves missing clips through fallback chains and samples frames at any elapsed time. |
-| Built-in art | `PikachuArt`, `PixelCanvas`, `Character` | Generates Pikachu's 48×48 frames procedurally as original pixel art. |
+| Built-in art | `PikachuArt`, `PixelCanvas`, `Character` | Generates Pikachu's 48×48 frames procedurally as original pixel art, including the four-frame side-view run cycle used by `walk`. |
 | Custom characters | `CharacterJSONLoader`, `CharacterLibrary`, `CharacterLoadIssue`, `CharacterImportError`, `CharacterError` | Strictly validates `character.json`; lists built-in plus every valid bundle and reports invalid ones without throwing. |
+| Image import | `ImageCharacterImporter`, `CharacterImageImportError` | Converts straight RGBA pixels into a valid 48×48 `.pokechar` JSON document: strips transparency or a plain border background, fits and quantizes the sprite, adds a two-frame idle bob, and derives safe unique ids/names. Sources are capped at 2048 px per side. Deterministic and AppKit-free. |
 | Behaviour | `PetBrain`, `PetActivity`, `PetCommand`, `PetRenderState`, `BehaviorConfig`, `ReactionSensitivity` | Idle flourishes, typing window, rolling-window frenzy with hysteresis, click cheer, natural and forced naps, menu commands. |
 | Activity | `ActivityProbing`, `ActivityDetector`, `ActivitySample`, `ActivityDelta` | Turns event *ages* into key/click counts; tolerates unavailable probe values. |
-| Placement | `ScreenInfo`, `DisplaySelector`, `ScenePlanner`, `Placement`, `TravelPlan`, `Perch`, `PetSize` | Notch/simulated-island geometry, corner margins, display choice, perimeter travel paths with easing. |
+| Placement | `ScreenInfo`, `DisplaySelector`, `ScenePlanner`, `Placement`, `TravelPlan`, `Perch`, `PetSize` | Notch/simulated-island geometry, corner margins, display choice, perimeter travel paths with easing and left/right facing, and 48/72/96 pt pet sizes. |
 | Lifecycle | `RoamScheduler`, `NapTimeout`, `RoamInterval` | Roam timing that never fires while asleep or already travelling; bounded setting enums. |
 | Settings | `PokekuteSettings`, `SettingsStore`, `KeyValueStore`, `UserDefaultsKeyValueStore`, `InMemoryKeyValueStore` | Per-field lossy decoding to safe defaults; persistence behind a tiny protocol seam. |
-| Rendering | `PixelRenderer`, `PixelColor` | Premultiplied RGBA output, nearest-neighbour scaling, PNG encoding. |
+| Rendering | `PixelRenderer`, `PixelColor` | Premultiplied RGBA output, optional horizontal mirroring for direction-aware travel, nearest-neighbour scaling, PNG encoding. |
 
 ## App shell
 
@@ -32,9 +33,10 @@ Sources/
 - `CharacterLibrary(customDirectory: …/Application Support/Pokekute/Characters)` loads Pikachu and custom bundles.
 - `SystemActivityProbe` implements `ActivityProbing` with `CGEventSource.secondsSinceLastEventType` for key-down and mouse-button-down events. Only "seconds ago" values are read; no key codes, characters, or pointer coordinates are accessed, so no permission prompt or Input Monitoring is required.
 - `LoginItemController` wraps `SMAppService.mainApp`; failures surface as `LoginItemError` and revert the persisted preference.
-- `OverlayController` owns two borderless, non-activating, click-through `NSPanel`s at `.statusBar` level: the pet window and a pill window one level higher for the simulated island on non-notched displays. The pill sits above the pet so the pet can walk behind it.
+- `OverlayController` owns two borderless, non-activating `NSPanel`s at `.statusBar` level: the pet window and a pill window one level higher for the simulated island on non-notched displays. The pill sits above the pet so the pet can run behind it. The pet panel stays click-through except when the cursor is over an opaque pet pixel (sampled on each 30 Hz update), where `PetView` accepts a drag. `PetView` caches a per-frame alpha mask, overrides `hitTest` to claim only opaque pixels, accepts first mouse so the panel never activates, and reports screen-space drag offsets through `OverlayController` to `AppModel`.
 - `StatusBarController` owns the menu-bar item (a template Pikachu-face icon) and rebuilds its menu from model state whenever it opens.
-- `SettingsWindowController` hosts the SwiftUI `SettingsView`; every control writes through `AppModel.updateSettings`, so changes apply immediately and persist.
+- `SettingsWindowController` hosts the SwiftUI `SettingsView`; every control writes through `AppModel.updateSettings`, so changes apply immediately and persist. Settings and the Character submenu expose Add Character from Image…, How to Add Characters…, Reveal Characters Folder…, and Reload Characters.
+- `CharacterImageLoader` is the AppKit/ImageIO adapter: it decodes and orientation-corrects a chosen image into a straight RGBA buffer, then `AppModel.importCharacter(fromImageAt:)` calls `ImageCharacterImporter`, writes a unique `<id>.pokechar/character.json`, reloads the library, and selects the new character. `AppModel` keeps the dragged free position in memory only; it clamps to the display under the pet, updates the active display when dragged across screens, hides the simulated pill at a free position, and turns the next perch change or roam into travel that starts from the free origin. Size, display, and screen-geometry changes clear the free position and snap.
 
 ### Tick loop
 
@@ -43,16 +45,16 @@ A 30 Hz `Timer` drives `AppModel.tick(at:)`:
 1. Sample the probe and convert key/click ages into counts with `ActivityDetector` (or skip and reset when reactions are disabled).
 2. Advance `PetBrain` to get the current clip and frame.
 3. Ask `RoamScheduler` whether it is time to move to the next perch; if so, start travel.
-4. Advance an in-flight travel plan (`TravelPlan.origin(at:)`) along the screen perimeter, showing the `walk` clip.
-5. Render the frame through `PixelRenderer` (cached per character) and hand geometry/image to `OverlayController`, showing the simulated pill only when on an island perch or travelling.
+4. Advance an in-flight travel plan (`TravelPlan.origin(at:)`) along the screen perimeter, showing the `walk` run cycle and mirroring frames while `isFacingLeft(at:)` is true.
+5. Render the frame through `PixelRenderer` (cached per character and mirror state) and hand geometry/image to `OverlayController`, showing the simulated pill only when on an island perch or travelling and not when the pet sits at a free dragged position. `OverlayController` refreshes click-through state from the current cursor location and alpha mask.
 
 `NSApplication.didChangeScreenParametersNotification` triggers `handleScreensChanged()`, which re-resolves the display, falls back to automatic selection when the chosen display disconnects, and re-plans placement. `NSWorkspace.didWakeNotification` resets activity detection and refreshes geometry.
 
 ## Testing
 
-`Tests/PokekuteCoreTests` (150 tests) covers character and loader validation, pixel rendering, activity detection, brain transitions and determinism, placement/travel geometry, display selection, settings decoding, the character library, and the shipped Ember example.
+`Tests/PokekuteCoreTests` (163 tests, 10 suites) covers character and loader validation, pixel rendering and mirroring, the run cycle, activity detection, brain transitions and determinism, placement/travel geometry and facing, display selection, settings decoding, the character library, image-to-character conversion (background removal, scaling, palette quantization, id/name derivation, deterministic output, graceful fallbacks), and the shipped Ember example.
 
-`Tests/PokekuteAppTests` (23 tests) covers the app shell: `AppModel` driven with fake `ActivityProbing`, `LoginItemControlling`, and in-memory settings stores (startup fallback, live settings apply and persistence, travel and size changes, display disconnect fallback, reactions-off nap timer, character switching, launch-at-login revert paths, hidden/roaming behaviour), `OverlayController` panel flags and geometry, and the status-menu structure and actions. Because the login-item seam now has a real test fake, the app can test failure paths without touching `SMAppService`.
+`Tests/PokekuteAppTests` (34 tests, 3 suites) covers the app shell: `AppModel` driven with fake `ActivityProbing`, `LoginItemControlling`, and in-memory settings stores (startup fallback, live settings apply and persistence, travel and size changes, free dragging that cancels travel and clamps across displays, roaming suppression and restart after a drag, next-perch travel from a dropped spot, simulated-pill visibility, size/screen resets, display disconnect fallback, reactions-off nap timer, character switching, image import writing non-overwriting bundles, preserving orientation, and rejecting bad input, launch-at-login revert paths, hidden/roaming behaviour), `OverlayController` panel flags and geometry, opaque-pixel hit testing, click-through toggling and drag forwarding, and the status-menu structure and actions. Because the login-item seam has a real test fake, the app can test failure paths without touching `SMAppService`.
 
 Tests are written in XCTest style with `import Testing` and a small local `XCTestShim` of `XCTAssert*` helpers (one copy per test target). Apple Command Line Tools ship the Swift Testing framework but not the XCTest module, and SwiftPM does not add the CLT framework search paths for test targets on CLT-only installs. `make test` supplies those search paths when needed; full Xcode installs run plain `swift test`.
 

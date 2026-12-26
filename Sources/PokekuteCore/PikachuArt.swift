@@ -75,6 +75,8 @@ public enum PikachuArt {
         var earRight: (dx: Int, dy: Int) = (0, 0)
         var tail: Tail = .rest
         var paws: Paws = .rest
+        /// Index into the four-frame side-view run cycle; when set the frame is drawn in profile.
+        var runFrame: Int? = nil
         var effects: [Effect] = []
     }
 
@@ -163,12 +165,12 @@ public enum PikachuArt {
                             effects: [.z(x: 36, y: 9, size: 3), .z(x: 40, y: 3, size: 4),
                                       .z(x: 33, y: 6, size: 2)]))
 
-        // Walk: bouncy trot used while travelling between perches.
-        add("walk-0", Pose(bounce: 0, tail: .swishA, paws: .leftUp,
-                           effects: [.sparkle(x: 3, y: 30, big: false)]))
-        add("walk-1", Pose(bounce: -1, tail: .rest, paws: .rest))
-        add("walk-2", Pose(bounce: 0, tail: .swishB, paws: .rightUp, effects: [.sparkle(x: 41, y: 32, big: false)]))
-        add("walk-3", Pose(bounce: 1, tail: .swishA, paws: .rest))
+        // Walk: a four-frame side-profile run cycle used while travelling between perches:
+        // crouch, push-off, airborne stretch, and landing. The app mirrors it to face the direction
+        // of travel, so one set of right-facing art reads correctly both ways.
+        for frame in 0..<4 {
+            add("walk-\(frame)", Pose(runFrame: frame))
+        }
 
         let clips: [ClipKind: AnimationClip] = Dictionary(uniqueKeysWithValues: [
             clip(.idle, ["idle-0", "idle-1", "idle-2", "idle-3"], [0.46, 0.40, 0.46, 0.40]),
@@ -180,7 +182,7 @@ public enum PikachuArt {
             clip(.typing, ["typing-0", "typing-1", "typing-2", "typing-3"], [0.09, 0.09, 0.09, 0.09]),
             clip(.frenzy, ["frenzy-0", "frenzy-1", "frenzy-2", "frenzy-3"], [0.07, 0.07, 0.07, 0.07]),
             clip(.sleep, ["sleep-0", "sleep-1", "sleep-2", "sleep-3"], [0.80, 0.65, 0.80, 0.65]),
-            clip(.walk, ["walk-0", "walk-1", "walk-2", "walk-3"], [0.10, 0.09, 0.10, 0.09]),
+            clip(.walk, ["walk-0", "walk-1", "walk-2", "walk-3"], [0.085, 0.075, 0.095, 0.075]),
         ])
 
         return try Character(
@@ -199,6 +201,9 @@ public enum PikachuArt {
     // MARK: - Rendering
 
     static func render(_ pose: Pose) -> PixelCanvas {
+        if let runFrame = pose.runFrame {
+            return renderRun(runFrame)
+        }
         var canvas = PixelCanvas(width: canvasWidth, height: canvasHeight)
         let bounce = pose.bounce
         let headShift = bounce + pose.headDrop
@@ -408,6 +413,112 @@ public enum PikachuArt {
             canvas.fillEllipse(cx: cx, cy: cy, rx: 2, ry: 2, index: Color.yellow.rawValue)
             canvas[cx - 1, cy - 2] = Color.yellowLight.rawValue
         }
+    }
+
+    // MARK: - Side-profile run cycle
+
+    /// Draws one frame of the side-view run cycle, facing right. Frame 0 crouches before the
+    /// push, frame 1 pushes off with both legs stretched, frame 2 is the stretched airborne leap,
+    /// and frame 3 lands with the front paw reaching forward. The renderer mirrors it for leftward travel.
+    private static func renderRun(_ index: Int) -> PixelCanvas {
+        let frame = ((index % 4) + 4) % 4
+        let body: (cx: Int, cy: Int, rx: Int, ry: Int)
+        let head: (cx: Int, cy: Int)
+        let earBack: Int
+        let frontLeg: [(Int, Int)]
+        let hindLeg: [(Int, Int)]
+        switch frame {
+        case 0: // Crouch, gathering to spring.
+            body = (21, 31, 10, 8)
+            head = (34, 27)
+            earBack = 0
+            frontLeg = [(31, 32), (31, 38), (32, 41)]
+            hindLeg = [(16, 33), (16, 38), (17, 41)]
+        case 1: // Push-off, legs spread.
+            body = (22, 29, 11, 7)
+            head = (35, 25)
+            earBack = 1
+            frontLeg = [(30, 31), (34, 36), (36, 39)]
+            hindLeg = [(15, 31), (12, 36), (10, 39)]
+        case 2: // Airborne stretch.
+            body = (23, 27, 12, 6)
+            head = (36, 25)
+            earBack = 2
+            frontLeg = [(32, 31), (36, 33), (39, 33)]
+            hindLeg = [(13, 30), (9, 34), (6, 36)]
+        default: // Landing, front paw reaching forward.
+            body = (21, 30, 11, 8)
+            head = (35, 27)
+            earBack = 1
+            frontLeg = [(31, 33), (34, 38), (36, 41)]
+            hindLeg = [(16, 33), (13, 38), (11, 41)]
+        }
+
+        var colors = PixelCanvas(width: canvasWidth, height: canvasHeight)
+
+        // Tail: a broad lightning blade above a compact zigzag stem, trailing behind the rump.
+        colors.stroke([(14, 31), (11, 27)], brush: 5, index: Color.brown.rawValue)
+        colors.stroke([(11, 27), (9, 24), (12, 21), (8, 18), (11, 15), (9, 11)],
+                      brush: 3, index: Color.yellow.rawValue)
+        colors.fillPolygon([(2, 4), (13, 5), (15, 11), (4, 10)], index: Color.yellow.rawValue)
+        colors.fillRect(x: 6, y: 6, width: 2, height: 2, index: Color.yellowLight.rawValue)
+
+        // Ears sweep back from the top of the head; the leap flattens them further.
+        func swept(_ points: [(Int, Int)]) -> [(Int, Int)] {
+            points.map { ($0.0 - earBack, $0.1 + earBack / 2) }
+        }
+        let farEar = swept([(head.cx - 5, head.cy - 5), (head.cx - 12, head.cy - 10),
+                            (head.cx - 15, head.cy - 10), (head.cx - 13, head.cy - 7),
+                            (head.cx - 7, head.cy - 2)])
+        let farTip = swept([(head.cx - 11, head.cy - 10), (head.cx - 15, head.cy - 10),
+                            (head.cx - 13, head.cy - 7), (head.cx - 12, head.cy - 8)])
+        let nearEar = swept([(head.cx - 2, head.cy - 6), (head.cx - 8, head.cy - 13),
+                             (head.cx - 12, head.cy - 13), (head.cx - 11, head.cy - 10),
+                             (head.cx - 5, head.cy - 4)])
+        let nearTip = swept([(head.cx - 8, head.cy - 13), (head.cx - 12, head.cy - 13),
+                             (head.cx - 11, head.cy - 10), (head.cx - 9, head.cy - 11)])
+        colors.fillPolygon(farEar, index: Color.yellow.rawValue)
+        colors.fillPolygon(farTip, index: Color.black.rawValue)
+        colors.fillPolygon(nearEar, index: Color.yellow.rawValue)
+        colors.fillPolygon(nearTip, index: Color.black.rawValue)
+
+        // Legs tuck under the body when drawn; the silhouette is outlined once at the end.
+        func drawLeg(_ points: [(Int, Int)]) {
+            colors.stroke(points, brush: 4, index: Color.yellow.rawValue)
+            if let paw = points.last {
+                colors.fillEllipse(cx: paw.0, cy: paw.1, rx: 3, ry: 2, index: Color.yellow.rawValue)
+            }
+        }
+        drawLeg(hindLeg)
+        drawLeg(frontLeg)
+
+        // Body with a shaded underside and two brown back stripes.
+        colors.fillEllipse(cx: body.cx, cy: body.cy, rx: body.rx, ry: body.ry, index: Color.yellowShade.rawValue)
+        colors.fillEllipse(cx: body.cx - 1, cy: body.cy - 1, rx: body.rx - 1, ry: body.ry - 1, index: Color.yellow.rawValue)
+        colors.fillEllipse(cx: body.cx - 5, cy: body.cy - 3, rx: 2, ry: 1, index: Color.yellowLight.rawValue)
+        let stripeHeight = max(2, body.ry / 2)
+        let stripeY = body.cy - body.ry + body.ry / 2
+        colors.fillRect(x: body.cx - 7, y: stripeY, width: 2, height: stripeHeight, index: Color.brown.rawValue)
+        colors.fillRect(x: body.cx - 3, y: stripeY, width: 2, height: stripeHeight, index: Color.brown.rawValue)
+
+        // Head sits in front of the body and ear roots.
+        colors.fillEllipse(cx: head.cx, cy: head.cy, rx: 10, ry: 9, index: Color.yellowShade.rawValue)
+        colors.fillEllipse(cx: head.cx - 1, cy: head.cy - 1, rx: 9, ry: 8, index: Color.yellow.rawValue)
+        colors.fillEllipse(cx: head.cx - 4, cy: head.cy - 4, rx: 3, ry: 2, index: Color.yellowLight.rawValue)
+
+        var canvas = PixelCanvas(width: canvasWidth, height: canvasHeight)
+        compositeOutlined(colors, onto: &canvas)
+
+        // Face details on top of the outlined silhouette.
+        canvas.fillEllipse(cx: head.cx + 4, cy: head.cy + 4, rx: 3, ry: 3, index: Color.cheek.rawValue)
+        canvas[head.cx + 3, head.cy + 3] = Color.cheekGlow.rawValue
+        canvas.fillEllipse(cx: head.cx + 2, cy: head.cy - 2, rx: 1, ry: 2, index: Color.black.rawValue)
+        canvas[head.cx + 2, head.cy - 3] = Color.white.rawValue
+        canvas[head.cx + 9, head.cy + 1] = Color.ink.rawValue
+        canvas[head.cx + 8, head.cy + 5] = Color.black.rawValue
+        canvas[head.cx + 9, head.cy + 5] = Color.black.rawValue
+        canvas[head.cx + 8, head.cy + 6] = Color.cheekGlow.rawValue
+        return canvas
     }
 
     // MARK: - Effects

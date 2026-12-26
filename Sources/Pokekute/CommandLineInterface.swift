@@ -16,7 +16,8 @@ enum CommandLineInterface {
       Pokekute --help                  Show this help
 
     Custom characters:
-      Drop folders named Name.pokechar into
+      Settings › Character › Add Character from Image… converts a PNG/JPEG/HEIC/TIFF/GIF
+      into a .pokechar bundle. Or drop folders named Name.pokechar into
       ~/Library/Application Support/Pokekute/Characters
     """
 

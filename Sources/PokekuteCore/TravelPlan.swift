@@ -39,8 +39,30 @@ public struct TravelPlan: Equatable, Sendable {
 
     /// Position along the route at eased progress `0...1`.
     public func origin(at progress: Double) -> CGPoint {
-        guard let first = waypoints.first, let last = waypoints.last else { return .zero }
-        guard waypoints.count > 1, totalDistance > 0 else { return first }
+        sample(at: progress).origin
+    }
+
+    /// True while the runner is heading left on the current or most recent horizontal segment.
+    /// Vertical segments inherit the heading that led onto them so the sprite does not spin on corners.
+    public func isFacingLeft(at progress: Double) -> Bool {
+        let sampled = sample(at: min(1, max(0, progress)))
+        let horizontal = (0..<max(0, waypoints.count - 1)).map { index in
+            waypoints[index + 1].x - waypoints[index].x
+        }
+        guard horizontal.indices.contains(sampled.segmentIndex) else { return false }
+        if abs(horizontal[sampled.segmentIndex]) > 0.01 {
+            return horizontal[sampled.segmentIndex] < 0
+        }
+        for index in stride(from: sampled.segmentIndex - 1, through: 0, by: -1)
+        where horizontal.indices.contains(index) && abs(horizontal[index]) > 0.01 {
+            return horizontal[index] < 0
+        }
+        return false
+    }
+
+    private func sample(at progress: Double) -> (origin: CGPoint, dx: CGFloat, segmentIndex: Int) {
+        guard let first = waypoints.first, let last = waypoints.last else { return (.zero, 0, 0) }
+        guard waypoints.count > 1, totalDistance > 0 else { return (first, 0, 0) }
         let clamped = min(1, max(0, progress))
         let eased = Self.easeInOutSine(clamped)
         var remaining = CGFloat(eased) * totalDistance
@@ -50,11 +72,12 @@ public struct TravelPlan: Equatable, Sendable {
             let segment = hypot(end.x - start.x, end.y - start.y)
             if remaining <= segment || index == waypoints.count - 2 {
                 let fraction = segment > 0 ? min(1, max(0, remaining / segment)) : 1
-                return CGPoint(x: start.x + (end.x - start.x) * fraction, y: start.y + (end.y - start.y) * fraction)
+                let point = CGPoint(x: start.x + (end.x - start.x) * fraction, y: start.y + (end.y - start.y) * fraction)
+                return (point, end.x - start.x, index)
             }
             remaining -= segment
         }
-        return last
+        return (last, 0, max(0, waypoints.count - 2))
     }
 
     public static func easeInOutSine(_ value: Double) -> Double {

@@ -3,6 +3,7 @@ import Combine
 import CoreGraphics
 import Foundation
 import PokekuteCore
+import UniformTypeIdentifiers
 
 /// The app's main-actor coordinator: owns persisted settings, the pet brain, travel state, and
 /// pushes frames/geometry to the overlay adapter. All behaviour rules live in `PokekuteCore`.
@@ -21,6 +22,7 @@ final class AppModel: NSObject, ObservableObject {
     @Published private(set) var petState: PetRenderState
     @Published private(set) var isPetVisible = true
     @Published private(set) var loginItemError: String?
+    @Published private(set) var characterImportError: String?
 
     private let settingsStore: SettingsStore
     private let characterLibrary: CharacterLibrary
@@ -37,7 +39,11 @@ final class AppModel: NSObject, ObservableObject {
     private var currentPlacement: Placement?
     private var travel: TravelState?
     private var activeScreen: ScreenInfo?
+    /// Non-nil while the pet sits at a spot the user dragged it to; cleared by the next travel.
+    private var freeOrigin: CGPoint?
+    private var isDraggingPet = false
     private var imageCache: [String: [Int: CGImage]] = [:]
+    private var mirroredImageCache: [String: [Int: CGImage]] = [:]
     private var timer: Timer?
     private var isStarted = false
 
@@ -78,6 +84,9 @@ final class AppModel: NSObject, ObservableObject {
             isOneShot: false
         )
         super.init()
+        overlay?.onDragBegan = { [weak self] in self?.beginPetDrag() }
+        overlay?.onDragMoved = { [weak self] origin in self?.dragPet(to: origin) }
+        overlay?.onDragEnded = { [weak self] in self?.endPetDrag() }
     }
 
     // MARK: - Lifecycle
@@ -129,6 +138,8 @@ final class AppModel: NSObject, ObservableObject {
     var activeScreenID: UInt32? { activeScreen?.id }
     var activeCharacterID: String { currentCharacter.id }
     var isTravelling: Bool { travel != nil }
+    var isPetDragging: Bool { isDraggingPet }
+    var isPetAtFreePosition: Bool { freeOrigin != nil }
 
     /// Advances the whole app one step. Internal rather than private so tests can drive time directly.
     func tick(at now: TimeInterval) {
@@ -142,7 +153,7 @@ final class AppModel: NSObject, ObservableObject {
 
         let shouldRoam = roamScheduler.shouldRoam(
             at: now,
-            isEnabled: settings.roamEnabled && isPetVisible,
+            isEnabled: settings.roamEnabled && isPetVisible && !isDraggingPet,
             interval: settings.roamInterval.seconds,
             isSleeping: petState.isSleeping,
             isTravelling: travel != nil
@@ -172,6 +183,7 @@ final class AppModel: NSObject, ObservableObject {
 
         let frameIndex: Int
         let frame: CGRect
+        let mirrored: Bool
         if let active = travel {
             let elapsed = max(0, now - active.startedAt)
             let resolved = currentCharacter.resolvedClip(for: .walk)
@@ -179,27 +191,43 @@ final class AppModel: NSObject, ObservableObject {
             let progress = active.plan.duration > 0 ? elapsed / active.plan.duration : 1
             let origin = active.plan.origin(at: progress)
             frame = CGRect(origin: origin, size: active.destination.petFrame.size)
+            mirrored = active.plan.isFacingLeft(at: progress)
         } else {
             frameIndex = petState.frameIndex
             guard let placement = currentPlacement else { return }
-            frame = placement.petFrame
+            if let freeOrigin {
+                let size = settings.size.points
+                frame = CGRect(x: freeOrigin.x, y: freeOrigin.y, width: size, height: size)
+            } else {
+                frame = placement.petFrame
+            }
+            mirrored = false
         }
 
         let safeIndex = currentCharacter.frames.indices.contains(frameIndex) ? frameIndex : 0
-        overlay?.showPet(frame: frame, image: image(for: currentCharacter, frameIndex: safeIndex))
-        let showsPill = travel != nil || settings.perch.isIsland
+        let image = image(for: currentCharacter, frameIndex: safeIndex, mirrored: mirrored)
+        overlay?.showPet(frame: frame, image: image)
+        let showsPill = travel != nil || (freeOrigin == nil && settings.perch.isIsland)
         overlay?.syncPill(screen: screen, visible: showsPill)
     }
 
-    private func image(for character: Character, frameIndex: Int) -> CGImage? {
-        if let cached = imageCache[character.id]?[frameIndex] {
+    private func image(for character: Character, frameIndex: Int, mirrored: Bool) -> CGImage? {
+        if mirrored {
+            if let cached = mirroredImageCache[character.id]?[frameIndex] { return cached }
+        } else if let cached = imageCache[character.id]?[frameIndex] {
             return cached
         }
         guard character.frames.indices.contains(frameIndex),
-              let rendered = PixelRenderer.cgImage(for: character.frames[frameIndex], palette: character.palette) else {
+              let rendered = PixelRenderer.cgImage(
+                for: character.frames[frameIndex], palette: character.palette, mirrored: mirrored
+              ) else {
             return nil
         }
-        imageCache[character.id, default: [:]][frameIndex] = rendered
+        if mirrored {
+            mirroredImageCache[character.id, default: [:]][frameIndex] = rendered
+        } else {
+            imageCache[character.id, default: [:]][frameIndex] = rendered
+        }
         return rendered
     }
 
@@ -241,6 +269,49 @@ final class AppModel: NSObject, ObservableObject {
         }
     }
 
+    // MARK: - Free drag
+
+    /// Grabbing the pet cancels any travel in progress and pins it where it was caught.
+    func beginPetDrag() {
+        let now = ProcessInfo.processInfo.systemUptime
+        isDraggingPet = true
+        if travel != nil, let origin = currentOrigin(at: now) {
+            freeOrigin = origin
+            travel = nil
+        }
+        render(at: now)
+    }
+
+    /// Moves the dragged pet, clamped to the display under its centre (which may be another display).
+    func dragPet(to proposedOrigin: CGPoint) {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard let currentScreen = activeScreen else { return }
+        let size = settings.size.points
+        let center = CGPoint(x: proposedOrigin.x + size / 2, y: proposedOrigin.y + size / 2)
+        let targetScreen = screens.first(where: { $0.frame.contains(center) }) ?? currentScreen
+        if targetScreen.id != currentScreen.id {
+            activeScreen = targetScreen
+            currentPlacement = ScenePlanner.plan(screen: targetScreen, perch: settings.perch, petSize: size)
+        }
+        travel = nil
+        freeOrigin = clampedOrigin(proposedOrigin, size: size, in: targetScreen.frame)
+        render(at: now)
+    }
+
+    func endPetDrag() {
+        isDraggingPet = false
+        render(at: ProcessInfo.processInfo.systemUptime)
+    }
+
+    private func clampedOrigin(_ origin: CGPoint, size: CGFloat, in frame: CGRect) -> CGPoint {
+        let maxX = max(frame.minX, frame.maxX - size)
+        let maxY = max(frame.minY, frame.maxY - size)
+        return CGPoint(
+            x: min(max(origin.x, frame.minX), maxX),
+            y: min(max(origin.y, frame.minY), maxY)
+        )
+    }
+
     func resetSettings() {
         updateSettings { $0 = PokekuteSettings() }
     }
@@ -250,7 +321,122 @@ final class AppModel: NSObject, ObservableObject {
         NSWorkspace.shared.activateFileViewerSelecting([url])
     }
 
+    /// Converts an image file into a `.pokechar` bundle, reloads the library, and selects it.
+    /// Returns nil and records `characterImportError` when the image or bundle is unusable.
+    @discardableResult
+    func importCharacter(fromImageAt url: URL) -> Character? {
+        characterImportError = nil
+        do {
+            let loaded = try CharacterImageLoader.loadRGBA(from: url)
+            guard let directory = try characterLibrary.ensureCustomDirectory() else {
+                throw CharacterImageFileError.unavailableCharactersFolder
+            }
+            let fileName = url.lastPathComponent
+            let baseID = ImageCharacterImporter.suggestedID(fromFileName: fileName)
+            var id = ImageCharacterImporter.uniqueID(base: baseID, existing: Set(characters.map(\.id)))
+            var taken = Set(characters.map(\.id))
+            while FileManager.default.fileExists(atPath: directory.appendingPathComponent("\(id).pokechar").path) {
+                taken.insert(id)
+                id = ImageCharacterImporter.uniqueID(base: baseID, existing: taken)
+            }
+            let name = ImageCharacterImporter.displayName(fromFileName: fileName)
+            let data = try ImageCharacterImporter.characterJSON(
+                rgba: loaded.rgba,
+                width: loaded.width,
+                height: loaded.height,
+                id: id,
+                name: name,
+                summary: "Imported from \(fileName)."
+            )
+            let folder = directory.appendingPathComponent("\(id).pokechar", isDirectory: true)
+            let manifest = folder.appendingPathComponent(CharacterLibrary.manifestName)
+            do {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                try data.write(to: manifest, options: .atomic)
+            } catch {
+                try? FileManager.default.removeItem(at: folder)
+                throw CharacterImageFileError.writeFailed(error.localizedDescription)
+            }
+            reloadCharacters()
+            guard let imported = characters.first(where: { $0.id == id }) else {
+                throw CharacterImageFileError.characterDidNotLoad(id)
+            }
+            selectCharacter(id)
+            characterImportError = nil
+            return imported
+        } catch {
+            characterImportError = error.localizedDescription
+            return nil
+        }
+    }
+
+    /// Presents the image picker, imports the chosen image, and explains the outcome.
+    func addCharacterFromImage() {
+        let panel = NSOpenPanel()
+        panel.title = "Add Character from Image"
+        panel.message = "Choose a PNG, JPEG, HEIC, TIFF, or GIF image of your character."
+        panel.prompt = "Add Character"
+        panel.allowedContentTypes = [.image]
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+        NSApp.activate(ignoringOtherApps: true)
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        if let character = importCharacter(fromImageAt: url) {
+            let alert = NSAlert()
+            alert.messageText = "Added \(character.name)"
+            alert.informativeText = "Saved as \(character.id).pokechar and selected as your companion. "
+                + "Choose How to Add Characters… to learn how to add animations or drop in your own bundles."
+            alert.addButton(withTitle: "OK")
+            alert.runModal()
+        } else {
+            showCharacterImportError()
+        }
+    }
+
+    /// Plain-language instructions for every way to add a character, with a shortcut to the folder.
+    func showCharacterHelp() {
+        let folder = characterLibrary.customDirectory?.path ?? CharacterLibrary.defaultCustomDirectory().path
+        let alert = NSAlert()
+        alert.messageText = "Add Your Own Character"
+        alert.informativeText = """
+        Three ways to add a Pokémon or any other character:
+
+        1. Add Character from Image… (easiest)
+        Pick a PNG, JPEG, HEIC, TIFF, or GIF. Pokekute removes a plain border background, trims the sprite, \
+        converts it into a 48×48 pixel-art character with its own palette, saves a .pokechar bundle, and selects it.
+
+        2. Drop in a .pokechar folder
+        Put a folder named Name.pokechar containing character.json into the Characters folder, then choose \
+        Reload Characters. Only idle is required; blink, walk, and other clips are optional.
+
+        3. Author or tweak a bundle
+        If you have the Pokekute source project, Examples/Characters has a runnable example and \
+        docs/CHARACTERS.md has the full format guide.
+
+        Characters folder:
+        \(folder)
+        """
+        alert.addButton(withTitle: "Open Characters Folder")
+        alert.addButton(withTitle: "Close")
+        NSApp.activate(ignoringOtherApps: true)
+        if alert.runModal() == .alertFirstButtonReturn {
+            revealCharactersFolder()
+        }
+    }
+
+    private func showCharacterImportError() {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "Could Not Add Character"
+        alert.informativeText = characterImportError ?? "The image could not be converted into a character."
+        alert.addButton(withTitle: "OK")
+        NSApp.activate(ignoringOtherApps: true)
+        alert.runModal()
+    }
+
     func reloadCharacters() {
+        characterImportError = nil
         let now = ProcessInfo.processInfo.systemUptime
         librarySnapshot = characterLibrary.load()
         characters = librarySnapshot.characters
@@ -327,6 +513,8 @@ final class AppModel: NSObject, ObservableObject {
 
         if screenChanged || sizeChanged {
             travel = nil
+            freeOrigin = nil
+            isDraggingPet = false
             currentPlacement = activeScreen.map {
                 ScenePlanner.plan(screen: $0, perch: settings.perch, petSize: settings.size.points)
             }
@@ -358,6 +546,8 @@ final class AppModel: NSObject, ObservableObject {
         activeScreen = newScreen
         guard geometryChanged else { return }
         travel = nil
+        freeOrigin = nil
+        isDraggingPet = false
         let now = ProcessInfo.processInfo.systemUptime
         currentPlacement = newScreen.map {
             ScenePlanner.plan(screen: $0, perch: settings.perch, petSize: settings.size.points)
@@ -390,11 +580,13 @@ final class AppModel: NSObject, ObservableObject {
             let progress = active.plan.duration > 0 ? (now - active.startedAt) / active.plan.duration : 1
             return active.plan.origin(at: progress)
         }
-        return currentPlacement?.petFrame.origin
+        return freeOrigin ?? currentPlacement?.petFrame.origin
     }
 
     private func startTravel(from origin: CGPoint?, to destination: Placement, screen: ScreenInfo, at now: TimeInterval) {
         travel = nil
+        freeOrigin = nil
+        isDraggingPet = false
         currentPlacement = destination
         guard let origin,
               origin != destination.petFrame.origin,
@@ -413,6 +605,7 @@ final class AppModel: NSObject, ObservableObject {
         let wasSleeping = petState.isSleeping
         currentCharacter = character
         imageCache.removeAll(keepingCapacity: true)
+        mirroredImageCache.removeAll(keepingCapacity: true)
         brain = PetBrain(character: character, config: settings.behaviorConfig)
         if wasSleeping {
             brain.queue(.toggleNap)

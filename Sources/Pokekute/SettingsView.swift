@@ -27,13 +27,29 @@ struct SettingsView: View {
                     Text(character.name).tag(character.id)
                 }
             }
-            HStack {
-                Button("Reveal Characters Folder") {
-                    model.revealCharactersFolder()
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Button("Add Character from Image…") {
+                        model.addCharacterFromImage()
+                    }
+                    Button("How to Add Characters…") {
+                        model.showCharacterHelp()
+                    }
                 }
-                Button("Reload Characters") {
-                    model.reloadCharacters()
+                HStack {
+                    Button("Reveal Characters Folder") {
+                        model.revealCharactersFolder()
+                    }
+                    Button("Reload Characters") {
+                        model.reloadCharacters()
+                    }
                 }
+            }
+            if let error = model.characterImportError {
+                Label(error, systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if !model.loadIssues.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
@@ -53,7 +69,8 @@ struct SettingsView: View {
         } header: {
             Text("Character")
         } footer: {
-            Text("Add custom characters as folders named Name.pokechar in the Characters folder.")
+            Text("Add a character from an image, or drop Name.pokechar bundles into the Characters folder. "
+                + "Drag the pet with the mouse to move it anywhere; its next move runs to the next perch.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

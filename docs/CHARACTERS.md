@@ -1,6 +1,6 @@
 # Creating custom characters
 
-Pokekute v1 ships with Pikachu, and it also loads your own characters from
+Pokekute ships with Pikachu, and it also loads your own characters from
 
 ```
 ~/Library/Application Support/Pokekute/Characters/
@@ -13,6 +13,21 @@ Each character is a folder named `<something>.pokechar` containing a single `cha
 └── ember.pokechar/
     └── character.json
 ```
+
+## Quickest way: add a character from an image
+
+In **Settings › Character** or the menu-bar **Character** submenu, choose **Add Character from Image…** and pick a PNG, JPEG, HEIC, TIFF, or GIF.
+
+1. **Transparency or background.** Transparent pixels are kept as transparent. For a fully opaque image, Pokekute finds the most common colour around the border; if at least three corners match it, that plain background is flood-filled away. Images without a plain backdrop (corners disagree) and solid single-colour images are kept intact rather than erased.
+2. **Crop and fit.** The visible sprite is trimmed and fitted into a centred 44×44 box inside a 48×48 canvas. Images larger than the box are area-averaged down; smaller images are scaled up with crisp nearest-neighbour pixels. Sources up to 2048 px per side are accepted (ImageIO scales larger files and applies EXIF orientation first).
+3. **Palette and animation.** Colours are quantized deterministically to at most 31 opaque colours plus transparency. The character gets a two-frame `idle` bob (up or down by one pixel) so a still image still feels alive.
+4. **Save and select.** The result is written as `<slug>.pokechar/character.json` in the Characters folder and selected immediately. The display name comes from the file name (`spark_fox.png` → “spark fox”). Existing bundles are never overwritten: importing the same name again creates `spark-fox-2`, `spark-fox-3`, and so on.
+
+Transparent PNGs or images with a clean, uniform background give the best results. Busy photo backgrounds are kept as part of the sprite, and image import creates a single animated idle character rather than multiple hand-drawn frames; for full control, author a bundle as described below.
+
+For a guided overview of every method, click **How to Add Characters…** in Settings or the Character submenu; it also has a button to open the Characters folder.
+
+## Add or edit a `.pokechar` bundle
 
 Use **Settings › Character › Reveal Characters Folder** to open the folder in Finder, drop your bundle in, then click **Reload Characters** (or relaunch the app). Valid characters appear in the Character picker in Settings and in the status menu. Invalid bundles are listed with a specific diagnostic and never displace Pikachu or another valid character.
 
@@ -76,7 +91,7 @@ A clip lists frame names and one duration in milliseconds per entry:
 | `sleep` | loop | `idle` |
 | `walk` | loop | `idle` |
 
-One-shot clips fall back to the first frame of the listed clip for the clip's fixed duration. Looping clips use the fallback clip's frames and durations. `idle` is what you see during normal sitting, so make it charming.
+One-shot clips fall back to the first frame of the listed clip for the clip's fixed duration. Looping clips use the fallback clip's frames and durations. `idle` is what you see during normal sitting, so make it charming. While travelling between perches Pokekute plays `walk` as a run cycle and mirrors the sprite horizontally to face the travel direction, so a side-facing run cycle (like Pikachu's four-frame crouch, push-off, leap, and landing) reads naturally for both left and right trips.
 
 ## Minimal character
 
@@ -107,7 +122,7 @@ This 8×8 blob has a single `idle` frame and is valid on its own. Save it as `bl
 }
 ```
 
-Pokekute renders it at 48, 96, or 144 pt using nearest-neighbour scaling. Choose a canvas whose side divides the target pixel counts evenly if you want perfectly even pixel widths everywhere: 48×48 (what Pikachu uses) or 24×24 (Ember) work at every size on 1× and 2× displays; 16×16 and 32×32 also work on 2× Retina displays. Other square sizes still render with nearest-neighbour sampling, but some pixels will be a device pixel wider than their neighbours. Everything else (blinking, typing, sleep, walking) reuses the idle frame until you add more clips.
+Pokekute renders it at 48 pt (small), 72 pt (medium, the default), or 96 pt (large) using nearest-neighbour scaling. A 24×24 canvas (Ember) divides all three sizes evenly, giving uniform pixels on 1× and 2× displays; 48×48 (what Pikachu uses) is also even at small and large, and at medium on Retina displays (72 pt × 2 = 144 device pixels, 3 per art pixel). 16×16 and 32×32 work well on 2× displays too. Other square sizes still render with nearest-neighbour sampling, but some pixels will be a device pixel wider than their neighbours. Everything else (blinking, typing, sleep, walking) reuses the idle frame until you add more clips.
 
 ## Limits and validation
 
@@ -121,7 +136,7 @@ Pokekute renders it at 48, 96, or 144 pt using nearest-neighbour scaling. Choose
 
 ## Authoring tips
 
-1. Start from the minimal character above, or copy `Examples/Characters/ember.pokechar` and change the `id`, `name`, palette, and frames.
+1. Start from the minimal character above, copy `Examples/Characters/ember.pokechar`, or import an image and tweak the generated `character.json`.
 2. Keep the silhouette readable at 48 pt — a 48×48 canvas gives the most detail; 16×16 to 32×32 works well for simpler pets.
 3. Use transparent padding around the character so motion frames (hops, ear twitches, wagging tails) have room inside the canvas.
 4. Add `blink` first if you want a little life without extra work. `typing`, `frenzy`, and `walk` matter most for reactions.

@@ -8,11 +8,17 @@ final class OverlayController {
     // Internal so the app test target can verify window flags and geometry without a screen capture.
     let petPanel: PetPanel
     let pillPanel: PetPanel
-    private let petView: PetView
+    let petView: PetView
     private let pillView: NSView
     private var isShown = true
     private var hasPlacedPet = false
     private var currentImage: CGImage?
+    private var isDragging = false
+
+    /// Forwarded from the pet view so the app model owns the dragged position and clamping.
+    var onDragBegan: (() -> Void)?
+    var onDragMoved: ((CGPoint) -> Void)?
+    var onDragEnded: (() -> Void)?
 
     init() {
         let petLevel = NSWindow.Level.statusBar
@@ -35,6 +41,21 @@ final class OverlayController {
         petView = view
         pillView = pillBackground
         setCollectionBehavior(showsOverFullScreen: false)
+        view.onDragBegan = { [weak self] in
+            guard let self else { return }
+            self.isDragging = true
+            self.petPanel.ignoresMouseEvents = false
+            self.onDragBegan?()
+        }
+        view.onDragMoved = { [weak self] origin in
+            self?.onDragMoved?(origin)
+        }
+        view.onDragEnded = { [weak self] in
+            guard let self else { return }
+            self.isDragging = false
+            self.onDragEnded?()
+            self.updateMouseInteractivity()
+        }
     }
 
     func setCollectionBehavior(showsOverFullScreen: Bool) {
@@ -54,10 +75,12 @@ final class OverlayController {
         if visible {
             if hasPlacedPet {
                 petPanel.orderFrontRegardless()
+                updateMouseInteractivity()
             }
         } else {
             petPanel.orderOut(nil)
             pillPanel.orderOut(nil)
+            petPanel.ignoresMouseEvents = true
         }
     }
 
@@ -74,6 +97,31 @@ final class OverlayController {
         if isShown && !petPanel.isVisible {
             petPanel.orderFrontRegardless()
         }
+        updateMouseInteractivity()
+    }
+
+    private func updateMouseInteractivity() {
+        updateMouseInteractivity(mouseLocation: NSEvent.mouseLocation)
+    }
+
+    /// Keeps the panel click-through everywhere except over the pet's opaque pixels, where a drag can start.
+    /// Internal so tests can pass a synthetic cursor position instead of moving the real pointer.
+    func updateMouseInteractivity(mouseLocation mouse: CGPoint) {
+        guard isShown, hasPlacedPet, petPanel.isVisible else {
+            petPanel.ignoresMouseEvents = true
+            return
+        }
+        if isDragging {
+            petPanel.ignoresMouseEvents = false
+            return
+        }
+        guard petPanel.frame.contains(mouse) else {
+            petPanel.ignoresMouseEvents = true
+            return
+        }
+        let windowPoint = petPanel.convertPoint(fromScreen: mouse)
+        let viewPoint = petView.convert(windowPoint, from: nil)
+        petPanel.ignoresMouseEvents = !petView.isOpaque(at: viewPoint)
     }
 
     /// Shows the simulated black pill on displays without a hardware notch and hides it otherwise.
@@ -99,6 +147,7 @@ final class OverlayController {
     func hideAll() {
         petPanel.orderOut(nil)
         pillPanel.orderOut(nil)
+        petPanel.ignoresMouseEvents = true
     }
 
     private static func makePanel(level: NSWindow.Level) -> PetPanel {
