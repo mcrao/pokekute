@@ -1,0 +1,292 @@
+{
+  "formatVersion": 1,
+  "id": "ember",
+  "name": "Ember",
+  "author": "Pokekute examples",
+  "summary": "A tiny fire spirit with a flickering flame tail. Defines only some clips to show fallbacks in action.",
+  "canvas": {
+    "width": 24,
+    "height": 24
+  },
+  "palette": {
+    "C": "#FFE2A8",
+    "D": "#D96A2B",
+    "E": "#2A1712",
+    "K": "#3B1E14",
+    "O": "#F58A3C",
+    "P": "#FF7A6B",
+    "R": "#D6482A",
+    "W": "#FFFDF5",
+    "Y": "#FFD84D"
+  },
+  "frames": {
+    "blink-0": [
+      "........................",
+      "..........YY............",
+      ".........YYYY...........",
+      "........RYYYR...........",
+      "........RRYYR...........",
+      ".......KRRYYRK..........",
+      "......KKOOOOOOKK........",
+      ".....KOOOOOOOOOOK.......",
+      "....KOOOOOOOOOOOOK......",
+      "...KOOOOOOOOOOOOOOOK....",
+      "...KOOOOOOOOOOOOOOOK.Y..",
+      "...KOOEEOOOOOOOEEOOKRYY.",
+      "...KOOOOOOOOOOOOOOOKRYY.",
+      "...KOPPOOOOOOOOOPPOKRYY.",
+      "...KOPPOOOEEOOOOPPOKRYY.",
+      "....KOOCCCCCCCOOOK.RYYY.",
+      ".....KOCCCCCCCOOK..RYY..",
+      "......KOCCCCCOOK....RY..",
+      "......KOCCCCCOOK........",
+      ".......KOCCCCOK.........",
+      ".......KOOOOOOK.........",
+      "......KDDK..KDDK........",
+      "......KKKK..KKKK........",
+      "........................"
+    ],
+    "hop-0": [
+      ".........YYYY...........",
+      "........RYYYR...........",
+      "........RRYYR...........",
+      ".......KRRYYRK..........",
+      "......KKOOOOOOKK........",
+      ".....KOOOOOOOOOOK.......",
+      "....KOOOOOOOOOOOOK...Y..",
+      "...KOOOOOOOOOOOOOOOK....",
+      "...KOOWEOOOOOOOWEOOK....",
+      "...YOOEEOOOOOOOEEOOK....",
+      "...KOOEEOOOOOOOEEOOK....",
+      "..YKOPPOOOOOOOOOPPOK....",
+      "...KOPPOOOEEOOOOPPOK....",
+      "....KOOCCCCCCCOOOK......",
+      ".....KOCCCCCCCOOK.......",
+      "......KOCCCCCOOK........",
+      "......KOCCCCCOOK........",
+      ".......KOCCCCOK.........",
+      ".......KOOOOOOK.........",
+      "......KDDK..KDDK........",
+      "......KKKK..KKKK........",
+      "........................",
+      "........................",
+      "........................"
+    ],
+    "idle-0": [
+      "........................",
+      "..........YY............",
+      ".........YYYY...........",
+      "........RYYYR...........",
+      "........RRYYR...........",
+      ".......KRRYYRK..........",
+      "......KKOOOOOOKK........",
+      ".....KOOOOOOOOOOK.......",
+      "....KOOOOOOOOOOOOK......",
+      "...KOOOOOOOOOOOOOOOK....",
+      "...KOOWEOOOOOOOWEOOK.Y..",
+      "...KOOEEOOOOOOOEEOOKRYY.",
+      "...KOOEEOOOOOOOEEOOKRYY.",
+      "...KOPPOOOOOOOOOPPOKRYY.",
+      "...KOPPOOOEEOOOOPPOKRYY.",
+      "....KOOCCCCCCCOOOK.RYYY.",
+      ".....KOCCCCCCCOOK..RYY..",
+      "......KOCCCCCOOK....RY..",
+      "......KOCCCCCOOK........",
+      ".......KOCCCCOK.........",
+      ".......KOOOOOOK.........",
+      "......KDDK..KDDK........",
+      "......KKKK..KKKK........",
+      "........................"
+    ],
+    "idle-1": [
+      "........................",
+      "........................",
+      "..........YY............",
+      ".........YYYY...........",
+      "........RYYYR...........",
+      "........RRYYR...........",
+      ".......KRRYYRK..........",
+      "......KKOOOOOOKK........",
+      ".....KOOOOOOOOOOK.......",
+      "....KOOOOOOOOOOOOK......",
+      "...KOOOOOOOOOOOOOOOK.Y..",
+      "...KOOWEOOOOOOOWEOOKRYY.",
+      "...KOOEEOOOOOOOEEOOKRYY.",
+      "...KOOEEOOOOOOOEEOOKRYY.",
+      "...KOPPOOOOOOOOOPPOKRYY.",
+      "...KOPPOOOEEOOOOPPORYYY.",
+      "....KOOCCCCCCCOOOK.RYY..",
+      ".....KOCCCCCCCOOK...RY..",
+      "......KOCCCCCOOK........",
+      "......KOCCCCCOOK........",
+      ".......KOCCCCOK.........",
+      ".......KOOOOOOK.........",
+      "......KDDK..KDDK........",
+      "......KKKK..KKKK........"
+    ],
+    "sleep-0": [
+      "........................",
+      "..........YY............",
+      ".........YYYY....WWW....",
+      "........RYYYR.....W.....",
+      "........RRYYR....W......",
+      ".......KRRYYRK...WWW....",
+      "......KKOOOOOOKK........",
+      ".....KOOOOOOOOOOK.......",
+      "....KOOOOOOOOOOOOK......",
+      "...KOOOOOOOOOOOOOOOK....",
+      "...KOOOOOOOOOOOOOOOK.Y..",
+      "...KOOEEOOOOOOOEEOOKRYY.",
+      "...KOOOOOOOOOOOOOOOKRYY.",
+      "...KOPPOOOOOOOOOPPOKRYY.",
+      "...KOPPOOOEEOOOOPPOKRYY.",
+      "....KOOCCCCCCCOOOK.RYYY.",
+      ".....KOCCCCCCCOOK..RYY..",
+      "......KOCCCCCOOK....RY..",
+      "......KOCCCCCOOK........",
+      ".......KOCCCCOK.........",
+      ".......KOOOOOOK.........",
+      "......KDDK..KDDK........",
+      "......KKKK..KKKK........",
+      "........................"
+    ],
+    "sleep-1": [
+      "........................",
+      "..........YY.....WW.....",
+      ".........YYYY.....W.....",
+      "........RYYYR....WW.....",
+      "........RRYYR...........",
+      ".......KRRYYRK..........",
+      "......KKOOOOOOKK........",
+      ".....KOOOOOOOOOOK.......",
+      "....KOOOOOOOOOOOOK......",
+      "...KOOOOOOOOOOOOOOOK....",
+      "...KOOOOOOOOOOOOOOOK.Y..",
+      "...KOOEEOOOOOOOEEOOKRYY.",
+      "...KOOOOOOOOOOOOOOOKRYY.",
+      "...KOPPOOOOOOOOOPPOKRYY.",
+      "...KOPPOOOEEOOOOPPOKRYY.",
+      "....KOOCCCCCCCOOOK.RYYY.",
+      ".....KOCCCCCCCOOK..RYY..",
+      "......KOCCCCCOOK....RY..",
+      "......KOCCCCCOOK........",
+      ".......KOCCCCOK.........",
+      ".......KOOOOOOK.........",
+      "......KDDK..KDDK........",
+      "......KKKK..KKKK........",
+      "........................"
+    ],
+    "tail-a": [
+      "........................",
+      "..........YY............",
+      ".........YYYY...........",
+      "........RYYYR...........",
+      "........RRYYR...........",
+      ".......KRRYYRK..........",
+      "......KKOOOOOOKK........",
+      ".....KOOOOOOOOOOK.......",
+      "....KOOOOOOOOOOOOK......",
+      "...KOOOOOOOOOOOOOOOK....",
+      "...KOOWEOOOOOOOWEOOK.Y..",
+      "...KOOEEOOOOOOOEEOOKRYY.",
+      "...KOOEEOOOOOOOEEOOKRYY.",
+      "...KOPPOOOOOOOOOPPOKRYY.",
+      "...KOPPOOOEEOOOOPPOKRYY.",
+      "....KOOCCCCCCCOOOK.RYYY.",
+      ".....KOCCCCCCCOOK..RYY..",
+      "......KOCCCCCOOK....RY..",
+      "......KOCCCCCOOK........",
+      ".......KOCCCCOK.........",
+      ".......KOOOOOOK.........",
+      "......KDDK..KDDK........",
+      "......KKKK..KKKK........",
+      "........................"
+    ],
+    "tail-b": [
+      "........................",
+      "..........YY............",
+      ".........YYYY...........",
+      "........RYYYR...........",
+      "........RRYYR...........",
+      ".......KRRYYRK..........",
+      "......KKOOOOOOKK........",
+      ".....KOOOOOOOOOOK.......",
+      "....KOOOOOOOOOOOOK......",
+      "...KOOOOOOOOOOOOOOOKYY..",
+      "...KOOWEOOOOOOOWEOORYY..",
+      "...KOOEEOOOOOOOEEOORYY..",
+      "...KOOEEOOOOOOOEEOORYYY.",
+      "...KOPPOOOOOOOOOPPOKRYY.",
+      "...KOPPOOOEEOOOOPPOKRY..",
+      "....KOOCCCCCCCOOOK...Y..",
+      ".....KOCCCCCCCOOK.......",
+      "......KOCCCCCOOK........",
+      "......KOCCCCCOOK........",
+      ".......KOCCCCOK.........",
+      ".......KOOOOOOK.........",
+      "......KDDK..KDDK........",
+      "......KKKK..KKKK........",
+      "........................"
+    ]
+  },
+  "animations": {
+    "idle": {
+      "frames": [
+        "idle-0",
+        "idle-1"
+      ],
+      "frameDurationMs": [
+        560,
+        440
+      ]
+    },
+    "blink": {
+      "frames": [
+        "blink-0"
+      ],
+      "frameDurationMs": [
+        150
+      ]
+    },
+    "tailWag": {
+      "frames": [
+        "tail-a",
+        "tail-b"
+      ],
+      "frameDurationMs": [
+        180,
+        180
+      ]
+    },
+    "cheer": {
+      "frames": [
+        "hop-0",
+        "idle-0"
+      ],
+      "frameDurationMs": [
+        200,
+        240
+      ]
+    },
+    "typing": {
+      "frames": [
+        "tail-a",
+        "tail-b"
+      ],
+      "frameDurationMs": [
+        140,
+        140
+      ]
+    },
+    "sleep": {
+      "frames": [
+        "sleep-0",
+        "sleep-1"
+      ],
+      "frameDurationMs": [
+        800,
+        800
+      ]
+    }
+  }
+}
