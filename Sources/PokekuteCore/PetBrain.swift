@@ -71,23 +71,27 @@ public struct PetBrain: Sendable {
         processCommands(at: now)
         pruneKeyTimes(at: now)
 
-        if activity.keyPresses > 0 || activity.mouseClicks > 0 || activity.inputObserved {
-            lastActivityAt = now
-            if sleepState.isSleeping {
-                wake(at: now)
+        // A manual nap stays asleep through ordinary activity (including the click that opens the
+        // menu bar); only an explicit Wake Up/Cheer/Wink command or a break-reminder cheer can end it.
+        if sleepState != .forced {
+            if activity.keyPresses > 0 || activity.mouseClicks > 0 || activity.inputObserved {
+                lastActivityAt = now
+                if sleepState.isSleeping {
+                    wake(at: now)
+                }
             }
-        }
 
-        if activity.keyPresses > 0 {
-            for _ in 0..<activity.keyPresses {
-                keyTimes.append(now)
+            if activity.keyPresses > 0 {
+                for _ in 0..<activity.keyPresses {
+                    keyTimes.append(now)
+                }
+                typingUntil = now + BehaviorConfig.typingLinger
             }
-            typingUntil = now + BehaviorConfig.typingLinger
-        }
-        if activity.mouseClicks > 0 {
-            pruneKeyTimes(at: now)
-            // A click is an immediate, cheerful hello (and wakes a sleeping Pikachu).
-            startOneShot(.cheer, at: now)
+            if activity.mouseClicks > 0 {
+                pruneKeyTimes(at: now)
+                // A click is an immediate, cheerful hello (and wakes a naturally sleeping Pikachu).
+                startOneShot(.cheer, at: now)
+            }
         }
 
         updateFrenzy(at: now)

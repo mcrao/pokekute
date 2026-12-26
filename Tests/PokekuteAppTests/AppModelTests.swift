@@ -320,6 +320,60 @@ import UniformTypeIdentifiers
     // MARK: - Activity and behaviour
 
     @Test
+    func testForcedNapStaysAsleepThroughMenuClickActivityUntilWakeUp() {
+        let harness = makeHarness()
+        harness.model.start()
+        defer { harness.model.stop() }
+        let base = ProcessInfo.processInfo.systemUptime + 0.5
+
+        harness.probe.sampleValue = ActivitySample(keyboardAge: 3.0, mouseClickAge: 8.0)
+        harness.model.tick(at: base)
+        harness.model.toggleNap()
+        harness.model.tick(at: base + 0.033)
+        XCTAssertTrue(harness.model.petState.isSleeping)
+        XCTAssertEqual(harness.model.petState.clip, .sleep)
+
+        // Opening the menu bar icon is a real mouse click, reported by the activity probe.
+        harness.probe.sampleValue = ActivitySample(keyboardAge: 3.033, mouseClickAge: 0.02)
+        harness.model.tick(at: base + 0.066)
+        XCTAssertTrue(harness.model.petState.isSleeping, "Clicking the menu bar icon must not wake a manual nap")
+        XCTAssertEqual(harness.model.petState.clip, .sleep)
+        XCTAssertFalse(harness.model.petState.isOneShot)
+
+        harness.probe.sampleValue = ActivitySample(keyboardAge: 0.02, mouseClickAge: 0.053)
+        harness.model.tick(at: base + 0.099)
+        XCTAssertTrue(harness.model.petState.isSleeping, "Typing must not wake a manual nap either")
+
+        harness.probe.sampleValue = ActivitySample(keyboardAge: 0.053, mouseClickAge: 0.086)
+        harness.model.toggleNap()
+        harness.model.tick(at: base + 0.132)
+        XCTAssertFalse(harness.model.petState.isSleeping, "Wake Up explicitly ends the manual nap")
+        XCTAssertEqual(harness.model.petState.clip, .idle)
+    }
+
+    @Test
+    func testBreakReminderWakesForcedNapWithCheerAndSoundWhenTimeIsUp() {
+        let harness = makeHarness()
+        harness.model.start()
+        defer { harness.model.stop() }
+        let startedAt = ProcessInfo.processInfo.systemUptime
+
+        harness.model.toggleNap()
+        harness.model.tick(at: startedAt + 0.1)
+        XCTAssertTrue(harness.model.petState.isSleeping)
+
+        harness.model.startBreakReminder(interval: .fifteenMinutes)
+        harness.model.tick(at: startedAt + 60)
+        XCTAssertTrue(harness.model.petState.isSleeping, "The nap continues until the reminder deadline")
+        XCTAssertEqual(harness.sound.breakReminderPlayCount, 0)
+
+        harness.model.tick(at: startedAt + 15 * 60 + 2)
+        XCTAssertFalse(harness.model.petState.isSleeping, "The break reminder wakes Pikachu automatically")
+        XCTAssertEqual(harness.model.petState.clip, .cheer)
+        XCTAssertEqual(harness.sound.breakReminderPlayCount, 1)
+    }
+
+    @Test
     func testTypingAndClicksDriveAnimationsThroughTheTickLoop() {
         let harness = makeHarness()
         harness.model.start()

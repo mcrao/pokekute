@@ -313,6 +313,33 @@ import Foundation
     }
 
     @Test
+    func testForcedNapIgnoresActivityUntilToggleNapCommand() {
+        var brain = makeBrain(napAfter: 0)
+        _ = brain.advance(to: 0)
+        brain.queue(.toggleNap)
+        XCTAssertEqual(brain.advance(to: 1).clip, .sleep)
+
+        let afterClick = brain.advance(to: 2, activity: click)
+        XCTAssertTrue(afterClick.isSleeping, "A mouse click (such as opening the menu) must not end a manual nap")
+        XCTAssertEqual(afterClick.clip, .sleep)
+        XCTAssertFalse(afterClick.isOneShot)
+
+        let afterKeys = brain.advance(to: 3, activity: PetActivity(keyPresses: 6))
+        XCTAssertTrue(afterKeys.isSleeping)
+        XCTAssertEqual(afterKeys.clip, .sleep)
+        XCTAssertFalse(afterKeys.isTyping)
+
+        let afterObserved = brain.advance(to: 4, activity: PetActivity(inputObserved: true))
+        XCTAssertTrue(afterObserved.isSleeping)
+        XCTAssertEqual(brain.advance(to: 10_000).clip, .sleep)
+
+        brain.queue(.toggleNap)
+        let awake = brain.advance(to: 10_001)
+        XCTAssertFalse(awake.isSleeping)
+        XCTAssertEqual(awake.clip, .idle)
+    }
+
+    @Test
     func testCheerCommandWakesSleepingPetEvenWhenNaturalNapDisabled() {
         var brain = makeBrain(napAfter: 0)
         _ = brain.advance(to: 0)
