@@ -18,7 +18,7 @@ A native macOS menu-bar companion that reacts to your typing, runs around your s
 [![Runtime dependencies 0](https://img.shields.io/badge/runtime%20deps-0-FFCB05?style=flat-square&labelColor=2B1D18)](#requirements)
 [![No permissions](https://img.shields.io/badge/permissions-none-FFCB05?style=flat-square&labelColor=2B1D18)](#privacy-and-security)
 
-[![Stars](https://img.shields.io/github/stars/mcrao/pokekute?style=flat-square&label=stars&labelColor=2B1D18&color=F7C948)](https://github.com/mcrao/pokekute/stargazers)
+[![Stars](https://img.shields.io/github/stars/mcrao/pokekute?style=flat-square&label=stars&labelColor=2B1D18&color=F7C948)](https://github.com/mcrao/pokekute)
 [![Forks](https://img.shields.io/github/forks/mcrao/pokekute?style=flat-square&label=forks&labelColor=2B1D18&color=F7C948)](https://github.com/mcrao/pokekute/forks)
 [![Issues](https://img.shields.io/github/issues/mcrao/pokekute?style=flat-square&label=issues&labelColor=2B1D18&color=F7C948)](https://github.com/mcrao/pokekute/issues)
 [![Last commit](https://img.shields.io/github/last-commit/mcrao/pokekute?style=flat-square&label=last%20commit&labelColor=2B1D18&color=F7C948)](https://github.com/mcrao/pokekute/commits/main)
