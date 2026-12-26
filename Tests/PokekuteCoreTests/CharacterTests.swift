@@ -1,0 +1,281 @@
+import Testing
+import Foundation
+@testable import PokekuteCore
+
+@Suite struct CharacterTests {
+    // MARK: - Built-in Pikachu
+
+    @Test
+    func testBuiltInPikachuDefinesEveryDocumentedClip() {
+        let pikachu = PikachuArt.character
+        XCTAssertEqual(pikachu.id, "pikachu")
+        XCTAssertEqual(pikachu.width, 48)
+        XCTAssertEqual(pikachu.height, 48)
+        for kind in ClipKind.allCases {
+            XCTAssertTrue(pikachu.hasClip(kind), "Pikachu should define \(kind.rawValue)")
+        }
+        XCTAssertFalse(pikachu.frames.isEmpty)
+        XCTAssertLessThanOrEqual(pikachu.frames.count, Character.maximumFrames)
+    }
+
+    @Test
+    func testBuiltInPikachuFramesAreValidAndFullyUsed() {
+        let pikachu = PikachuArt.character
+        for (index, frame) in pikachu.frames.enumerated() {
+            XCTAssertEqual(frame.width, 48, "frame \(index) width")
+            XCTAssertEqual(frame.height, 48, "frame \(index) height")
+            XCTAssertEqual(frame.pixels.count, 48 * 48)
+            for pixel in frame.pixels {
+                XCTAssertLessThan(Int(pixel), pikachu.palette.count)
+            }
+        }
+        for kind in ClipKind.allCases {
+            let clip = pikachu.resolvedClip(for: kind)
+            XCTAssertFalse(clip.frameIndices.isEmpty, "\(kind.rawValue) has frames")
+            XCTAssertEqual(clip.frameIndices.count, clip.durations.count)
+            XCTAssertEqual(clip.loops, kind.isLooping)
+            for duration in clip.durations {
+                XCTAssertGreaterThan(duration, 0)
+            }
+            for frameIndex in clip.frameIndices {
+                XCTAssertTrue(pikachu.frames.indices.contains(frameIndex))
+            }
+        }
+    }
+
+    @Test
+    func testBuiltInPikachuFramesDifferWithinAnimatedClips() {
+        let pikachu = PikachuArt.character
+        let idle = pikachu.resolvedClip(for: .idle)
+        let idleFrames = Set(idle.frameIndices.map { pikachu.frames[$0] })
+        XCTAssertGreaterThan(idleFrames.count, 1, "Idle should animate rather than show one static frame")
+        for kind in [ClipKind.typing, .frenzy, .sleep, .cheer, .walk] {
+            let frames = Set(pikachu.resolvedClip(for: kind).frameIndices.map { pikachu.frames[$0] })
+            XCTAssertGreaterThan(frames.count, 1, "\(kind.rawValue) should animate")
+        }
+    }
+
+    @Test
+    func testBuiltInPikachuUsesTransparentBackgroundAndOpaqueSilhouette() {
+        let pikachu = PikachuArt.character
+        let idle = pikachu.resolvedClip(for: .idle)
+        let frame = pikachu.frames[idle.frameIndices[0]]
+        let transparent = frame.pixels.filter { $0 == 0 }.count
+        let opaque = frame.pixels.count - transparent
+        XCTAssertGreaterThan(transparent, 400, "Corner pixels should stay transparent")
+        XCTAssertGreaterThan(opaque, 400, "Pikachu should fill a good part of the canvas")
+        XCTAssertEqual(frame.pixels[0], 0)
+        XCTAssertEqual(frame.pixels[frame.pixels.count - 1], 0)
+    }
+
+    // MARK: - Validation
+
+    @Test
+    func testIDValidationAcceptsSlugAndRejectsBadShapes() {
+        XCTAssertTrue(Character.isValidID("pikachu"))
+        XCTAssertTrue(Character.isValidID("mr-mime-2"))
+        XCTAssertFalse(Character.isValidID("a"))
+        XCTAssertFalse(Character.isValidID("-leading"))
+        XCTAssertFalse(Character.isValidID("trailing-"))
+        XCTAssertFalse(Character.isValidID("Upper"))
+        XCTAssertFalse(Character.isValidID("has space"))
+        XCTAssertFalse(Character.isValidID(String(repeating: "a", count: 33)))
+    }
+
+    @Test
+    func testInitRejectsInvalidIDAndBlankName() throws {
+        let frame = try Fixtures.frame()
+        XCTAssertThrowsError(try Character(
+            id: "Bad_ID", name: "Name", width: 8, height: 8, palette: Fixtures.palette,
+            frames: [frame], clips: [.idle: AnimationClip(frameIndices: [0], frameDurations: [0.2])]
+        )) { XCTAssertEqual($0 as? CharacterError, .invalidID("Bad_ID")) }
+
+        XCTAssertThrowsError(try Character(
+            id: "valid-id", name: "   ", width: 8, height: 8, palette: Fixtures.palette,
+            frames: [frame], clips: [.idle: AnimationClip(frameIndices: [0], frameDurations: [0.2])]
+        )) { XCTAssertEqual($0 as? CharacterError, .invalidName) }
+    }
+
+    @Test
+    func testInitRejectsDimensionsOutsideSupportedRange() throws {
+        let frame = try Fixtures.frame()
+        let clip = AnimationClip(frameIndices: [0], frameDurations: [0.2])
+        for (width, height) in [(7, 8), (8, 7), (65, 8), (8, 65)] {
+            XCTAssertThrowsError(try Character(
+                id: "mini", name: "Mini", width: width, height: height, palette: Fixtures.palette,
+                frames: [frame], clips: [.idle: clip]
+            )) { error in
+                guard case .invalidDimensions = error as? CharacterError else {
+                    return XCTFail("Expected invalidDimensions, got \(error)")
+                }
+            }
+        }
+    }
+
+    @Test
+    func testInitRejectsPaletteProblems() throws {
+        let frame = try Fixtures.frame()
+        let clip = AnimationClip(frameIndices: [0], frameDurations: [0.2])
+        XCTAssertThrowsError(try Character(
+            id: "mini", name: "Mini", width: 8, height: 8, palette: PixelPalette(colors: [.clear]),
+            frames: [frame], clips: [.idle: clip]
+        )) { XCTAssertEqual($0 as? CharacterError, .emptyPalette) }
+
+        let tooMany = PixelPalette(colors: [.clear] + Array(repeating: Fixtures.red, count: 33))
+        XCTAssertThrowsError(try Character(
+            id: "mini", name: "Mini", width: 8, height: 8, palette: tooMany,
+            frames: [frame], clips: [.idle: clip]
+        )) { XCTAssertEqual($0 as? CharacterError, .tooManyColors(33)) }
+    }
+
+    @Test
+    func testInitRejectsFrameWithOutOfRangePaletteIndex() throws {
+        let frame = try Fixtures.frame(pixels: [0, 0, 0, 0, 0, 0, 0, 0,
+                                                0, 0, 0, 0, 0, 0, 0, 0,
+                                                0, 0, 0, 0, 0, 0, 0, 0,
+                                                0, 0, 0, 0, 0, 0, 0, 0,
+                                                0, 0, 0, 0, 0, 0, 0, 0,
+                                                0, 0, 0, 0, 0, 0, 0, 0,
+                                                0, 0, 0, 0, 0, 0, 0, 0,
+                                                0, 0, 0, 0, 0, 0, 0, 9])
+        XCTAssertThrowsError(try Character(
+            id: "mini", name: "Mini", width: 8, height: 8, palette: Fixtures.palette,
+            frames: [frame], clips: [.idle: AnimationClip(frameIndices: [0], frameDurations: [0.2])]
+        )) { error in
+            guard case .paletteIndexOutOfRange(_, let index) = error as? CharacterError else {
+                return XCTFail("Expected paletteIndexOutOfRange, got \(error)")
+            }
+            XCTAssertEqual(index, 9)
+        }
+    }
+
+    @Test
+    func testInitRejectsFrameSizeMismatch() throws {
+        let frame = try Fixtures.frame(width: 8, height: 8)
+        XCTAssertThrowsError(try Character(
+            id: "mini", name: "Mini", width: 10, height: 8, palette: Fixtures.palette,
+            frames: [frame], clips: [.idle: AnimationClip(frameIndices: [0], frameDurations: [0.2])]
+        )) { error in
+            guard case .invalidFrameSize(let width, let height, _) = error as? CharacterError else {
+                return XCTFail("Expected invalidFrameSize, got \(error)")
+            }
+            XCTAssertEqual(width, 8)
+            XCTAssertEqual(height, 8)
+        }
+    }
+
+    @Test
+    func testInitRequiresIdleAndRejectsBadClips() throws {
+        let frame = try Fixtures.frame()
+        let make: ([ClipKind: AnimationClip]) throws -> Character = { clips in
+            try Character(id: "mini", name: "Mini", width: 8, height: 8, palette: Fixtures.palette, frames: [frame], clips: clips)
+        }
+        XCTAssertThrowsError(try make([.blink: AnimationClip(frameIndices: [0], frameDurations: [0.2])])) {
+            XCTAssertEqual($0 as? CharacterError, .missingRequiredAnimation("idle"))
+        }
+        XCTAssertThrowsError(try make([.idle: AnimationClip(frameIndices: [0], frameDurations: [0])])) {
+            XCTAssertEqual($0 as? CharacterError, .invalidDuration(animation: "idle", value: 0))
+        }
+        XCTAssertThrowsError(try make([.idle: AnimationClip(frameIndices: [0], frameDurations: [-1])])) {
+            XCTAssertEqual($0 as? CharacterError, .invalidDuration(animation: "idle", value: -1000))
+        }
+        XCTAssertThrowsError(try make([.idle: AnimationClip(frameIndices: [0, 1], frameDurations: [0.2])])) {
+            XCTAssertEqual($0 as? CharacterError, .durationCountMismatch(animation: "idle", expected: 2, actual: 1))
+        }
+        XCTAssertThrowsError(try make([.idle: AnimationClip(frameIndices: [3], frameDurations: [0.2])])) {
+            XCTAssertEqual($0 as? CharacterError, .invalidFrameReference(animation: "idle", frame: "frame-3"))
+        }
+        XCTAssertThrowsError(try make([.idle: AnimationClip(frameIndices: [], frameDurations: [])])) {
+            XCTAssertEqual($0 as? CharacterError, .emptyAnimation("idle"))
+        }
+    }
+
+    // MARK: - Fallbacks and timing
+
+    @Test
+    func testMissingClipsResolveThroughFallbackChain() throws {
+        let character = try Fixtures.minimalCharacter()
+        let idle = character.resolvedClip(for: .idle)
+        XCTAssertTrue(idle.loops)
+        XCTAssertEqual(idle.frameIndices, [0])
+
+        // A missing looping clip falls back to idle and keeps looping.
+        let sleep = character.resolvedClip(for: .sleep)
+        XCTAssertTrue(sleep.loops)
+        XCTAssertEqual(sleep.frameIndices, [0])
+        let frenzy = character.resolvedClip(for: .frenzy)
+        XCTAssertTrue(frenzy.loops)
+
+        // Missing one-shots hold the idle pose for their documented duration, then finish.
+        for kind in [ClipKind.blink, .ears, .wink, .tailWag, .cheer] {
+            let clip = character.resolvedClip(for: kind)
+            XCTAssertFalse(clip.loops, "\(kind.rawValue) should be a one-shot")
+            XCTAssertEqual(clip.frameIndices, [0])
+            XCTAssertEqual(clip.totalDuration, kind.oneShotDuration, accuracy: 0.0001)
+            XCTAssertFalse(clip.frameIndex(at: 0).finished)
+            XCTAssertTrue(clip.frameIndex(at: kind.oneShotDuration).finished)
+        }
+    }
+
+    @Test
+    func testFallbackPrefersIntermediateClipWhenPresent() throws {
+        let frame = try Fixtures.frame()
+        let character = try Fixtures.minimalCharacter(
+            frames: [frame],
+            clips: [
+                .idle: AnimationClip(frameIndices: [0], frameDurations: [0.5]),
+                .typing: AnimationClip(frameIndices: [0, 0], frameDurations: [0.1, 0.1]),
+            ]
+        )
+        XCTAssertEqual(character.resolvedClip(for: .frenzy).totalDuration, 0.2, accuracy: 0.0001)
+        XCTAssertTrue(character.resolvedClip(for: .frenzy).loops)
+        XCTAssertEqual(character.resolvedClip(for: .tailWag).frameIndices, [0])
+    }
+
+    @Test
+    func testLoopingClipWrapsAndHonoursPerFrameDurations() {
+        let clip = ResolvedClip(kind: .idle, frameIndices: [4, 7, 9], durations: [0.1, 0.2, 0.3], loops: true)
+        XCTAssertEqual(clip.totalDuration, 0.6, accuracy: 0.0001)
+        XCTAssertEqual(clip.frameIndex(at: 0).frameIndex, 4)
+        XCTAssertEqual(clip.frameIndex(at: 0.05).frameIndex, 4)
+        XCTAssertEqual(clip.frameIndex(at: 0.1).frameIndex, 7)
+        XCTAssertEqual(clip.frameIndex(at: 0.29).frameIndex, 7)
+        XCTAssertEqual(clip.frameIndex(at: 0.3).frameIndex, 9)
+        XCTAssertEqual(clip.frameIndex(at: 0.59).frameIndex, 9)
+        XCTAssertEqual(clip.frameIndex(at: 0.6).frameIndex, 4)
+        XCTAssertEqual(clip.frameIndex(at: 1.05).frameIndex, 9)
+        XCTAssertEqual(clip.frameIndex(at: 1.25).frameIndex, 4)
+        XCTAssertFalse(clip.frameIndex(at: 100).finished)
+        // Negative elapsed time wraps instead of crashing.
+        XCTAssertEqual(clip.frameIndex(at: -0.05).frameIndex, 9)
+    }
+
+    @Test
+    func testOneShotClipFinishesAtTotalDuration() {
+        let clip = ResolvedClip(kind: .cheer, frameIndices: [2, 5], durations: [0.25, 0.5], loops: false)
+        XCTAssertEqual(clip.frameIndex(at: 0).frameIndex, 2)
+        XCTAssertFalse(clip.frameIndex(at: 0.25).finished)
+        XCTAssertEqual(clip.frameIndex(at: 0.25).frameIndex, 5)
+        XCTAssertFalse(clip.frameIndex(at: 0.74).finished)
+        XCTAssertEqual(clip.frameIndex(at: 0.75).frameIndex, 5)
+        XCTAssertTrue(clip.frameIndex(at: 0.75).finished)
+        XCTAssertTrue(clip.frameIndex(at: 3).finished)
+        XCTAssertEqual(clip.frameIndex(at: -1).frameIndex, 2)
+    }
+
+    @Test
+    func testEmptyResolvedClipIsSafelyFinished() {
+        let clip = ResolvedClip(kind: .idle, frameIndices: [], durations: [], loops: true)
+        XCTAssertEqual(clip.frameIndex(at: 0).frameIndex, 0)
+        XCTAssertTrue(clip.frameIndex(at: 0).finished)
+    }
+
+    @Test
+    func testCharacterFrameIndexConvenienceMatchesResolvedClip() throws {
+        let character = try Fixtures.minimalCharacter()
+        let direct = character.resolvedClip(for: .cheer).frameIndex(at: 10)
+        let viaCharacter = character.frameIndex(for: .cheer, elapsed: 10)
+        XCTAssertEqual(viaCharacter.frameIndex, direct.frameIndex)
+        XCTAssertEqual(viaCharacter.finished, direct.finished)
+    }
+}
