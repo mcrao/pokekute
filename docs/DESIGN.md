@@ -2,7 +2,7 @@
 
 > Design proposal from the Qwen4 Max ideation pass. It is kept as the architectural rationale; `docs/SPEC.md` is the final acceptance contract where scope differs (for example, Pikachu ships as original 48×48 procedural pixel art and v1 uses the permission-free polling probe only).
 
-A cute pixel-art Pokémon companion for macOS. Pikachu lives beside the MacBook notch (or in a screen corner), reacts to your typing and clicks, idles, emotes, travels, and sleeps — a Pokémon-themed, meaningfully enhanced take on wayland-bongocat. Swift/AppKit, SPM, command-line build, macOS 14+, arm64, zero third-party runtime dependencies.
+A cute pixel-art Pokémon companion for macOS. Pikachu lives beside the MacBook notch (or in a screen corner), reacts to your typing and clicks, idles, emotes, travels, and sleeps. Swift/AppKit, SPM, command-line build, macOS 14+, arm64, zero third-party runtime dependencies.
 
 Vocabulary per codebase-design: **module** (interface + implementation), **interface** (everything a caller must know), **seam** (where an interface lives), **adapter** (a concrete thing filling a seam), **depth** (leverage at the interface), **locality** (change concentrates in one place).
 
@@ -32,7 +32,7 @@ Vocabulary per codebase-design: **module** (interface + implementation), **inter
 
 ### Decision B: animation interface — push vs pull
 
-**Alt 1 — push:** brain subscribes to event callbacks (`onKeyDown`, `onTimer`, `onIdleTimeout`) and emits frame callbacks. Mirrors bongocat, but ordering of callbacks becomes part of the interface, tests must simulate interleavings, and every new behavior adds an entry point. Shallow and race-prone.
+**Alt 1 — push:** brain subscribes to event callbacks (`onKeyDown`, `onTimer`, `onIdleTimeout`) and emits frame callbacks. Ordering of callbacks becomes part of the interface, tests must simulate interleavings, and every new behavior adds an entry point. Shallow and race-prone.
 
 **Alt 2 (chosen) — pull, time-injected:** one entry point, `mutating func advance(to now: TimeInterval, activity: ActivitySnapshot) -> RenderState`. The shell calls it on a 12 fps timer; tests call it with scripted times. All scheduling (blink cadence, sleep timeout, travel timing) is computed from `now` deltas inside the implementation; randomness comes from an injected seeded RNG. Deterministic, minimal interface, maximal depth. The deletion test passes loudly: delete the brain and its complexity reappears in the window controller.
 

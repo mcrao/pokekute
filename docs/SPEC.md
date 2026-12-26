@@ -4,7 +4,7 @@ This is the implementation contract for v1 plus the enhancement rounds (run-cycl
 
 ## Product
 
-Pokekute is a native macOS menu-bar companion: a pixel-art Pikachu that lives beside the MacBook notch/island or in a screen corner, reacts to typing and clicking, naps, emotes, strolls between perches, and reminds you to take a break after a focus stretch. It is inspired by wayland-bongocat, with a Pokémon theme and a data-driven character format for adding more characters.
+Pokekute is a native macOS menu-bar companion: a pixel-art Pikachu that lives beside the MacBook notch/island or in a screen corner, reacts to typing and clicking, naps, emotes, strolls between perches, and reminds you to take a break after a focus stretch. It uses a data-driven character format for adding more characters.
 
 ## Requirements
 
