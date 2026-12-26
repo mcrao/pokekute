@@ -12,10 +12,11 @@ struct SettingsView: View {
             characterSection
             placementSection
             behaviourSection
+            breakReminderSection
             generalSection
         }
         .formStyle(.grouped)
-        .frame(minWidth: 480, minHeight: 640)
+        .frame(minWidth: 480, minHeight: 720)
     }
 
     // MARK: - Sections
@@ -120,6 +121,60 @@ struct SettingsView: View {
                 }
             }
             .disabled(!model.settings.roamEnabled)
+        }
+    }
+
+    private var breakReminderSection: some View {
+        Section {
+            Picker("Remind me after", selection: binding(\.breakReminderInterval)) {
+                ForEach(BreakReminderInterval.allCases, id: \.self) { interval in
+                    Text(interval.title).tag(interval)
+                }
+            }
+            .disabled(model.breakReminder.isRunning)
+            HStack {
+                Button(breakReminderButtonTitle) {
+                    if model.breakReminder.isActive {
+                        model.stopBreakReminder()
+                    } else {
+                        model.startBreakReminder()
+                    }
+                }
+                Button("Test Sound") {
+                    model.playBreakReminderSound()
+                }
+            }
+            breakReminderStatus
+        } header: {
+            Text("Break Reminder")
+        } footer: {
+            Text("Runs while Pokekute is open. When time is up, Pikachu cheers and plays its chime to remind you to step away.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var breakReminderButtonTitle: String {
+        switch model.breakReminder.phase {
+        case .idle: return "Start Timer"
+        case .running: return "Stop Timer"
+        case .finished: return "Dismiss"
+        }
+    }
+
+    @ViewBuilder
+    private var breakReminderStatus: some View {
+        switch model.breakReminder.phase {
+        case .idle:
+            Text("Start a timer for a focused stretch; Pikachu will remind you when it is time for a break.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        case .running:
+            Label("Next break in \(model.breakReminder.remainingText)", systemImage: "timer")
+        case .finished:
+            Label("Time for a break! Pikachu sounded the alarm.", systemImage: "bell.fill")
+                .foregroundStyle(.orange)
         }
     }
 

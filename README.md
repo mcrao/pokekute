@@ -2,7 +2,7 @@
 
 A tiny pixel-art Pikachu that lives beside your MacBook's notch and reacts to your typing.
 
-Pokekute is a native macOS menu-bar companion inspired by [wayland-bongocat](https://github.com/saatvik333/wayland-bongocat) and desktop Bongo Cat pets. It is a single self-contained app: no Dock icon, no third-party runtime dependencies, no Input Monitoring prompt, and no network access. Pikachu is bundled; add your own characters from an image or with a JSON `.pokechar` bundle.
+Pokekute is a native macOS menu-bar companion inspired by [wayland-bongocat](https://github.com/saatvik333/wayland-bongocat) and desktop Bongo Cat pets. It is a single self-contained app: no Dock icon, no third-party runtime dependencies, no Input Monitoring prompt, and no network access. Pikachu is bundled; add your own characters from an image or with a JSON `.pokechar` bundle, and set a focus timer so Pikachu reminds you to take a break.
 
 ![Pokekute preview: every Pikachu clip and frame](docs/preview.png)
 
@@ -14,8 +14,9 @@ Pokekute is a native macOS menu-bar companion inspired by [wayland-bongocat](htt
 - **Notch-aware placement** — sits on either side of the MacBook notch using public `NSScreen` safe-area APIs, or in the bottom-left / bottom-right corner of the visible screen area. On displays without a notch, island perches show a simulated black pill that Pikachu can walk behind.
 - **Perch travel and roaming** — changing perch sends Pikachu running along the screen perimeter with a full-body side-profile run cycle: it crouches, pushes off, stretches out airborne with ears swept back and tail trailing, then lands on each stride. It mirrors when running left or right and turns a quarter turn on vertical stretches — clockwise down the right edge, counterclockwise down the left edge, with matching upward turns — so it always faces where it is going instead of sliding sideways. Optional roaming moves to the next perch every 90 seconds by default (never while asleep or being dragged).
 - **Drag it anywhere** — grab Pikachu on its opaque pixels and drag it freely, even across displays. The next manual or automatic move runs from where you dropped it to the next perch; changing size, display, or screen layout snaps it back to a perch.
-- **Menu-bar controls** — cheer, wink, nap/wake, move to the next perch, perch picker, character picker, show/hide, settings, launch at login, about, and quit.
-- **Settings window** — character, display, perch, size (small 48 pt / medium 72 pt default / large 96 pt), reactions and sensitivity, nap timeout, idle flourishes, roaming and interval, show over full-screen apps, and Launch at Login. Everything applies immediately and persists.
+- **Break reminder with a Pikachu chime** — choose a 15, 30, 45, or 60-minute focus timer from the menu-bar **Break Reminder** submenu or Settings. When it expires, Pikachu cheers and plays a short synthesized "pi-ka-chu!" chime so you know it is time to step away. The timer runs locally while Pokekute is open; **Test Pikachu Sound** lets you hear the chime first.
+- **Menu-bar controls** — cheer, wink, nap/wake, move to the next perch, perch picker, character picker, break reminder, show/hide, settings, launch at login, about, and quit.
+- **Settings window** — character, display, perch, size (small 48 pt / medium 72 pt default / large 96 pt), reactions and sensitivity, nap timeout, idle flourishes, roaming and interval, break reminder duration with countdown and Test Sound, show over full-screen apps, and Launch at Login. Everything applies immediately and persists.
 - **Custom characters from images** — choose **Add Character from Image…** in Settings or the menu-bar Character submenu to turn a PNG, JPEG, HEIC, TIFF, or GIF into a character. Pokekute trims the sprite, removes transparency or a plain border background, fits it into 48×48, quantizes its palette, and saves a new `.pokechar` bundle without overwriting existing ones.
 - **Custom characters from bundles** — drop `Name.pokechar/character.json` bundles into `~/Library/Application Support/Pokekute/Characters/`, or use **How to Add Characters…** for built-in instructions and a shortcut to the folder. Strict validation with actionable errors keeps Pikachu safe when a bundle is broken. A runnable example, [Ember](Examples/Characters/ember.pokechar/character.json), and an [authoring guide](docs/CHARACTERS.md) ship with the repo.
 - **Permission-free and private** — activity is detected from public `CGEventSource` idle ages only; key codes, characters, and pointer coordinates are never read, stored, logged, or sent.
@@ -62,6 +63,7 @@ Click the Pikachu face in the menu bar:
 - **Cheer!**, **Wink**, **Take a Nap / Wake Up**, **Move to Next Perch** — quick actions.
 - **Perch** — Island · left, Island · right, Corner · bottom left, Corner · bottom right.
 - **Character** — pick Pikachu or any valid custom character, **Add Character from Image…**, **How to Add Characters…**, **Reveal Characters Folder…**, and **Reload Characters**.
+- **Break Reminder** — start a 15, 30, 45, or 60-minute focus timer (the checkmark shows your saved preference), see the live countdown, stop/dismiss the timer, or **Test Pikachu Sound**. Starting a timer while another is running restarts it with the chosen duration.
 - **Hide / Show Pokekute**, **Settings…**, **Launch at Login**.
 - **About Pokekute**, **Quit Pokekute**.
 
@@ -69,13 +71,13 @@ The pet is a click-through overlay everywhere except its opaque pixels: clicks o
 
 ### Where things live
 
-- Settings: `UserDefaults` under `com.pokekute.app` (key `pokekute.settings.v1`). Unknown or invalid stored values decode to safe defaults; out-of-range timeouts are snapped to the nearest supported option.
+- Settings: `UserDefaults` under `com.pokekute.app` (key `pokekute.settings.v1`). Unknown or invalid stored values decode to safe defaults; out-of-range timeouts and reminder durations are snapped to the nearest supported option. The selected break-reminder duration persists; an active countdown itself is in memory and stops if the app quits.
 - Custom characters: `~/Library/Application Support/Pokekute/Characters/`
 - Built app: `dist/Pokekute.app`; packaged artifacts: `dist/Pokekute-<version>.zip` and `.dmg`.
 
 ## Privacy
 
-Pokekute does not ask for Accessibility, Input Monitoring, Screen Recording, or any other permission. Its activity probe samples `CGEventSource.secondsSinceLastEventType` for key-down and mouse-button events in the combined session state and compares only the *ages* of those events to notice new presses and clicks; it never inspects key codes, interpreted characters, cursor position, window titles, or application names. Separately, local mouse handling reads the pointer location to decide whether the cursor is over the pet's opaque pixels and to compute drag movement; those coordinates are never stored, logged, or transmitted. The app has no networking code.
+Pokekute does not ask for Accessibility, Input Monitoring, Screen Recording, or any other permission. Its activity probe samples `CGEventSource.secondsSinceLastEventType` for key-down and mouse-button events in the combined session state and compares only the *ages* of those events to notice new presses and clicks; it never inspects key codes, interpreted characters, cursor position, window titles, or application names. Separately, local mouse handling reads the pointer location to decide whether the cursor is over the pet's opaque pixels and to compute drag movement; those coordinates are never stored, logged, or transmitted. The break-reminder chime is synthesized in memory and played through the default audio output; no microphone or other audio input is accessed. The app has no networking code.
 
 If the probe reports no usable values, the app simply stays in its idle, napping, and roaming behaviour. You can also turn reactions off entirely in **Settings › Behaviour › React to typing and clicks**. With reactions off, Pikachu never shows typing, frenzy, or click animations, but real activity still resets the nap timer so it does not fall asleep while you are actively typing.
 
@@ -114,7 +116,7 @@ make smoke        # launch the built app, verify its overlay window, and quit
 make clean        # remove .build, build, and dist
 ```
 
-- **Tests:** 200 tests in 13 suites. `PokekuteCoreTests` (165 tests, 10 suites) covers character and loader validation, pixel rendering, mirroring and quarter-turn orientations, the walk run cycle, activity detection, brain transitions and determinism, placement and travel geometry and facing, display resolution, settings decoding, the character library, image-to-character conversion, and the shipped Ember example. `PokekuteAppTests` (35 tests, 3 suites) covers `AppModel` with fake activity/login-item adapters (settings live-apply and persistence, travel including quarter-turn orientation, free dragging and clamping, roaming from a dropped position, display fallback, reactions-off naps, character switching, image import with orientation checks and bundle writing, launch-at-login failures), plus opaque-pixel hit testing, overlay window flags/geometry, and the status-menu structure and actions.
+- **Tests:** 209 tests in 14 suites. `PokekuteCoreTests` (170 tests, 11 suites) covers character and loader validation, pixel rendering, mirroring and quarter-turn orientations, the walk run cycle, activity detection, brain transitions and determinism, placement and travel geometry and facing, display resolution, settings decoding, the break-reminder timer and interval clamping, the character library, image-to-character conversion, and the shipped Ember example. `PokekuteAppTests` (39 tests, 3 suites) covers `AppModel` with fake activity/login-item/sound adapters (settings live-apply and persistence, break-reminder start/countdown/chime/cheer/reset, generated WAV validation, travel including quarter-turn orientation, free dragging and clamping, roaming from a dropped position, display fallback, reactions-off naps, character switching, image import with orientation checks and bundle writing, launch-at-login failures), plus opaque-pixel hit testing, overlay window flags/geometry, and the status-menu structure and actions.
 - **Command Line Tools note:** Apple Command Line Tools include Swift Testing but not XCTest, and SwiftPM does not add the CLT framework search paths for test targets on CLT-only installs. `make test` detects that setup and passes the right flags; full Xcode installs run plain `swift test`. The test suite uses Swift Testing with a small local `XCTestShim` so the tests stay in familiar XCTAssert style.
 - **CLI modes:** the same binary exposes `Pokekute --export-preview <png>`, `Pokekute --export-character-preview <bundle-or-json> <png>`, `Pokekute --export-iconset <dir>`, `Pokekute --version`, and `Pokekute --help`. They run without starting the UI.
 - **Smoke test:** `make smoke` (or `scripts/smoke-test.sh <path-to-app>`) launches the app, checks via `CGWindowList` that the pet overlay window is on screen, then asks the app to quit and verifies the process exits.
@@ -138,7 +140,8 @@ More detail on the layers and the 30 Hz tick loop: [`docs/ARCHITECTURE.md`](docs
 - Ad-hoc signed, not Developer ID signed or notarized; there is no auto-update mechanism.
 - Host-architecture release builds only (verified on Apple silicon); no universal-binary target yet and Intel-specific behaviour is unverified.
 - Event taps are intentionally out of scope, so reactions are based on aggregate keyboard/click activity rather than per-key left/right paw animation.
-- Single pet at a time; audio, a character editor/marketplace, and multiple simultaneous pets are not part of v1.
+- Single pet at a time; recorded voice clips or music, a character editor/marketplace, and multiple simultaneous pets are not part of v1. The reminder chime is a synthesized chirp rather than a recorded Pikachu voice.
+- Break-reminder countdowns run only while Pokekute is open and do not change macOS Focus / Do Not Disturb settings; quitting or resetting settings cancels an active countdown and muted system audio also mutes the chime.
 - Image import is automatic pixel-art extraction from a still image, not a frame-by-frame animation editor; images with busy backgrounds may need a hand-authored `.pokechar` bundle.
 - Requires macOS 14 or later.
 

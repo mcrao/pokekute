@@ -30,11 +30,13 @@ final class AppModel: NSObject, ObservableObject {
     @Published private(set) var isPetVisible = true
     @Published private(set) var loginItemError: String?
     @Published private(set) var characterImportError: String?
+    @Published private(set) var breakReminder: BreakReminderStatus = .idle
 
     private let settingsStore: SettingsStore
     private let characterLibrary: CharacterLibrary
     private let activityProbe: ActivityProbing
     private let loginItemController: LoginItemControlling
+    private let soundPlayer: SoundPlaying
     private let overlay: OverlayController?
     private let screensProvider: () -> [ScreenInfo]
 
@@ -43,6 +45,7 @@ final class AppModel: NSObject, ObservableObject {
     private var brain: PetBrain
     private var activityDetector = ActivityDetector()
     private var roamScheduler = RoamScheduler()
+    private var breakTimer = BreakTimer()
     private var currentPlacement: Placement?
     private var travel: TravelState?
     private var activeScreen: ScreenInfo?
@@ -58,6 +61,7 @@ final class AppModel: NSObject, ObservableObject {
         characterLibrary: CharacterLibrary,
         activityProbe: ActivityProbing,
         loginItemController: LoginItemControlling,
+        soundPlayer: SoundPlaying,
         overlay: OverlayController?,
         screensProvider: @escaping () -> [ScreenInfo]
     ) {
@@ -65,6 +69,7 @@ final class AppModel: NSObject, ObservableObject {
         self.characterLibrary = characterLibrary
         self.activityProbe = activityProbe
         self.loginItemController = loginItemController
+        self.soundPlayer = soundPlayer
         self.overlay = overlay
         self.screensProvider = screensProvider
 
@@ -155,6 +160,11 @@ final class AppModel: NSObject, ObservableObject {
             ? PetActivity(keyPresses: delta.keyPresses, mouseClicks: delta.mouseClicks)
             : PetActivity(inputObserved: inputObserved)
 
+        if breakTimer.advance(to: now) {
+            brain.queue(.cheer)
+            soundPlayer.playPikachuChime()
+        }
+        syncBreakReminder(at: now)
         petState = brain.advance(to: now, activity: activity)
 
         let shouldRoam = roamScheduler.shouldRoam(
@@ -244,6 +254,35 @@ final class AppModel: NSObject, ObservableObject {
         brain.queue(.toggleNap)
     }
 
+    // MARK: - Break reminder
+
+    /// Starts (or restarts) the countdown for `interval`, remembering it as the preferred duration.
+    func startBreakReminder(interval: BreakReminderInterval? = nil) {
+        let chosen = interval ?? settings.breakReminderInterval
+        if settings.breakReminderInterval != chosen {
+            updateSettings { $0.breakReminderInterval = chosen }
+        }
+        let now = ProcessInfo.processInfo.systemUptime
+        breakTimer.start(interval: chosen, at: now)
+        syncBreakReminder(at: now)
+    }
+
+    func stopBreakReminder() {
+        breakTimer.stop()
+        syncBreakReminder(at: ProcessInfo.processInfo.systemUptime)
+    }
+
+    func playBreakReminderSound() {
+        soundPlayer.playPikachuChime()
+    }
+
+    private func syncBreakReminder(at now: TimeInterval) {
+        let status = breakTimer.status(at: now)
+        if breakReminder != status {
+            breakReminder = status
+        }
+    }
+
     func moveToNextPerch() {
         moveToNextPerch(at: ProcessInfo.processInfo.systemUptime)
     }
@@ -312,6 +351,7 @@ final class AppModel: NSObject, ObservableObject {
     }
 
     func resetSettings() {
+        stopBreakReminder()
         updateSettings { $0 = PokekuteSettings() }
     }
 

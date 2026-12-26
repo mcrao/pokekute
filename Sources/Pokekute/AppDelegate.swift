@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             characterLibrary: library,
             activityProbe: SystemActivityProbe(),
             loginItemController: LoginItemController(),
+            soundPlayer: PikachuSoundPlayer(),
             overlay: OverlayController(),
             screensProvider: { ScreenMapper.allScreens() }
         )

@@ -15,6 +15,10 @@ enum CommandLineInterface {
       Pokekute --version               Print the version
       Pokekute --help                  Show this help
 
+    Break reminder:
+      Menu bar › Break Reminder starts a 15, 30, 45, or 60-minute focus timer. Pikachu
+      cheers and plays its synthesized chime when time is up.
+
     Custom characters:
       Settings › Character › Add Character from Image… converts a PNG/JPEG/HEIC/TIFF/GIF
       into a .pokechar bundle. Or drop folders named Name.pokechar into

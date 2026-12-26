@@ -1,10 +1,10 @@
 # Pokekute — Acceptance Spec
 
-This is the implementation contract for v1 plus the enhancement round (run-cycle travel, smaller default size, free mouse dragging, and image-to-character import). `docs/DESIGN.md` records the Qwen4 Max ideation pass and architectural rationale; where the two differ, this spec and the shipped code win.
+This is the implementation contract for v1 plus the enhancement rounds (run-cycle travel, smaller default size, free mouse dragging, image-to-character import, vertical-edge turning, and the break reminder with its chime). `docs/DESIGN.md` records the Qwen4 Max ideation pass and architectural rationale; where the two differ, this spec and the shipped code win.
 
 ## Product
 
-Pokekute is a native macOS menu-bar companion: a pixel-art Pikachu that lives beside the MacBook notch/island or in a screen corner, reacts to typing and clicking, naps, emotes, and strolls between perches. It is inspired by wayland-bongocat, with a Pokémon theme and a data-driven character format for adding more characters.
+Pokekute is a native macOS menu-bar companion: a pixel-art Pikachu that lives beside the MacBook notch/island or in a screen corner, reacts to typing and clicking, naps, emotes, strolls between perches, and reminds you to take a break after a focus stretch. It is inspired by wayland-bongocat, with a Pokémon theme and a data-driven character format for adding more characters.
 
 ## Requirements
 
@@ -22,7 +22,8 @@ Pokekute is a native macOS menu-bar companion: a pixel-art Pikachu that lives be
 - R2.5 Pikachu falls asleep after a configurable inactivity period (default 3 minutes; can be disabled) and can be put to nap / woken from the menu. Activity keeps the nap timer fresh even when typing/click reactions are turned off.
 - R2.6 Menu commands trigger cheer, wink, nap/wake, and moving to the next perch.
 - R2.7 Optional roaming moves Pikachu to the next perch on an interval (default on, 90 seconds). Pikachu does not roam while asleep, already travelling, or being dragged; after a drag ends the roam countdown starts fresh.
-- R2.8 Behaviour is deterministic under an injected clock and seeded RNG and is tested without AppKit; app-layer drag and import coordination is tested with fake adapters.
+- R2.8 Behaviour is deterministic under an injected clock and seeded RNG and is tested without AppKit; app-layer drag, reminder, and import coordination is tested with fake adapters.
+- R2.9 Break reminder: the user can start a 15, 30, 45, or 60-minute countdown from the menu-bar **Break Reminder** submenu or Settings, with 30 minutes as the persisted default. Starting while another countdown is running restarts it with the chosen duration; the chosen duration is saved in settings. The running countdown is shown in Settings (`m:ss`) and in the menu submenu (`Next break in m:ss`), and can be stopped or dismissed. When time expires, Pikachu queues a cheer (waking if asleep) and plays the reminder chime exactly once, and the reminder enters a finished state until dismissed or restarted. Resetting settings stops the reminder and restores the default duration. The countdown is in memory only, runs only while the app is open, and does not alter macOS Focus / Do Not Disturb.
 
 ### R3 — Placement and overlay
 - R3.1 Perches: island leading (left of notch), island trailing (right of notch), bottom-leading corner, bottom-trailing corner.
@@ -42,10 +43,11 @@ Pokekute is a native macOS menu-bar companion: a pixel-art Pikachu that lives be
 
 ### R5 — App experience
 - R5.1 Menu-bar-only app (`LSUIElement`): no Dock icon.
-- R5.2 Status menu: quick actions (cheer, wink, nap/wake, move), perch picker, character picker plus Add Character from Image…, How to Add Characters…, Reveal Characters Folder…, and Reload Characters, show/hide, settings, launch at login, about, quit.
-- R5.3 Settings window (SwiftUI) edits character, display, perch, size, reactions/sensitivity, nap timeout, idle flourishes, roam + interval, show over full-screen, and launch at login; changes apply immediately and persist across launches. The Character section includes Add Character from Image…, How to Add Characters…, Reveal Characters Folder…, and Reload Characters, and shows import/load errors.
+- R5.2 Status menu: quick actions (cheer, wink, nap/wake, move), perch picker, character picker plus Add Character from Image…, How to Add Characters…, Reveal Characters Folder…, and Reload Characters, a Break Reminder submenu (start 15/30/45/60-minute timer, live countdown or finished notice, stop/dismiss, Test Pikachu Sound), show/hide, settings, launch at login, about, quit.
+- R5.3 Settings window (SwiftUI) edits character, display, perch, size, reactions/sensitivity, nap timeout, idle flourishes, roam + interval, break reminder duration/start/stop/status/Test Sound, show over full-screen, and launch at login; changes apply immediately and persist across launches. The Character section includes Add Character from Image…, How to Add Characters…, Reveal Characters Folder…, and Reload Characters, and shows import/load errors.
 - R5.4 Unknown or missing settings keys decode to safe defaults; out-of-range numeric values are clamped.
 - R5.5 Launch at login uses `SMAppService.mainApp` and reports failure gracefully without corrupting saved preferences.
+- R5.6 The reminder chime is synthesized deterministically in memory as a short 44.1 kHz mono 16-bit PCM WAV "pi-ka-chu!" three-syllable chirp — no recorded audio asset or network access is used — and is played through the default output via `NSSound`; if AppKit cannot create or play the sound the app stays silent without crashing. `SoundPlaying` is an injected seam so tests verify exactly when the chime plays.
 
 ### R6 — Custom characters
 - R6.1 Characters are folders `Name.pokechar/character.json` in `~/Library/Application Support/Pokekute/Characters/`. The Characters folder is created on demand for imports and folder reveal.
@@ -63,9 +65,9 @@ Pokekute is a native macOS menu-bar companion: a pixel-art Pikachu that lives be
 - R7.4 Generated preview images exist in `docs/` (built-in Pikachu and the shipped Ember example) and are embedded in the README; both are reproducible from the CLI (`--export-preview`, `--export-character-preview`).
 
 ### Out of scope for v1
-- Event taps / Input Monitoring, per-key tap-left/tap-right animation, audio, multiple simultaneous pets, a full character/frame editor or marketplace, automatic background removal from arbitrary photos, Developer ID notarization, Intel-specific verification.
+- Event taps / Input Monitoring, per-key tap-left/tap-right animation, recorded voice clips or music, system Focus / Do Not Disturb automation, multiple simultaneous pets, a full character/frame editor or marketplace, automatic background removal from arbitrary photos, Developer ID notarization, Intel-specific verification.
 
 ## Verification
-- Unit tests cover character/loader validation, pixel rendering, mirroring and quarter-turn orientations, run-cycle frames, activity detection, brain transitions and determinism, placement/travel geometry and facing, display resolution, settings, character library, and image-to-character conversion. App tests cover opaque-pixel hit testing, drag/clamping/free-position behaviour, and the image-import bundle flow.
+- Unit tests cover character/loader validation, pixel rendering, mirroring and quarter-turn orientations, run-cycle frames, activity detection, brain transitions and determinism, placement/travel geometry and facing, display resolution, settings, break-reminder countdown/interval logic, character library, and image-to-character conversion. App tests cover break-reminder persistence/chime/cheer/reset and generated WAV validity, opaque-pixel hit testing, drag/clamping/free-position behaviour, the image-import bundle flow, and status-menu break-reminder actions.
 - A CLI preview export renders all clips for visual inspection.
 - `scripts/smoke-test.sh` (`make smoke`) verifies the built app starts, shows its overlay window, and quits cleanly.

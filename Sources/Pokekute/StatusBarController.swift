@@ -49,6 +49,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
         menu.addItem(perchMenu(current: settings.perch))
         menu.addItem(characterMenu(currentID: settings.characterID))
+        menu.addItem(breakReminderMenu(selected: settings.breakReminderInterval, status: model.breakReminder))
         menu.addItem(.separator())
 
         menu.addItem(actionItem(model.isPetVisible ? "Hide Pokekute" : "Show Pokekute", action: #selector(toggleVisibility)))
@@ -98,6 +99,38 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         return root
     }
 
+    private func breakReminderMenu(selected: BreakReminderInterval, status: BreakReminderStatus) -> NSMenuItem {
+        let root = NSMenuItem(title: "Break Reminder", action: nil, keyEquivalent: "")
+        let submenu = NSMenu(title: "Break Reminder")
+        if status.isRunning {
+            let countdown = NSMenuItem(title: "Next break in \(status.remainingText)", action: nil, keyEquivalent: "")
+            countdown.isEnabled = false
+            submenu.addItem(countdown)
+            submenu.addItem(.separator())
+        } else if status.isFinished {
+            let finished = NSMenuItem(title: "Time for a Break!", action: nil, keyEquivalent: "")
+            finished.isEnabled = false
+            submenu.addItem(finished)
+            submenu.addItem(.separator())
+        }
+        for interval in BreakReminderInterval.allCases {
+            let item = actionItem("Start \(interval.minutes)-Minute Reminder", action: #selector(startBreakReminder(_:)))
+            item.representedObject = interval.rawValue
+            item.state = selected == interval ? .on : .off
+            submenu.addItem(item)
+        }
+        submenu.addItem(.separator())
+        if status.isActive {
+            submenu.addItem(actionItem(
+                status.isFinished ? "Dismiss Break Reminder" : "Stop Break Reminder",
+                action: #selector(stopBreakReminder)
+            ))
+        }
+        submenu.addItem(actionItem("Test Pikachu Sound", action: #selector(playBreakReminderSound)))
+        root.submenu = submenu
+        return root
+    }
+
     private func actionItem(_ title: String, action: Selector) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
         item.target = self
@@ -121,6 +154,20 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     @objc private func moveToNextPerch() {
         model.moveToNextPerch()
+    }
+
+    @objc private func startBreakReminder(_ sender: NSMenuItem) {
+        guard let minutes = sender.representedObject as? Int,
+              let interval = BreakReminderInterval(rawValue: minutes) else { return }
+        model.startBreakReminder(interval: interval)
+    }
+
+    @objc private func stopBreakReminder() {
+        model.stopBreakReminder()
+    }
+
+    @objc private func playBreakReminderSound() {
+        model.playBreakReminderSound()
     }
 
     @objc private func selectPerch(_ sender: NSMenuItem) {

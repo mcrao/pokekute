@@ -26,6 +26,7 @@ import Testing
         XCTAssertEqual(settings.roamInterval.seconds, 90)
         XCTAssertFalse(settings.showOverFullScreen)
         XCTAssertFalse(settings.launchAtLogin)
+        XCTAssertEqual(settings.breakReminderInterval, .thirtyMinutes)
     }
 
     @Test
@@ -54,12 +55,14 @@ import Testing
         XCTAssertTrue(PetSize.allCases.allSatisfy { !$0.title.isEmpty })
         XCTAssertTrue(NapTimeout.allCases.allSatisfy { !$0.title.isEmpty })
         XCTAssertTrue(RoamInterval.allCases.allSatisfy { !$0.title.isEmpty })
+        XCTAssertTrue(BreakReminderInterval.allCases.allSatisfy { !$0.title.isEmpty })
     }
 
     @Test
     func testSettingEnumsHaveUniqueRawValues() {
         XCTAssertEqual(Set(NapTimeout.allCases.map(\.rawValue)).count, NapTimeout.allCases.count)
         XCTAssertEqual(Set(RoamInterval.allCases.map(\.rawValue)).count, RoamInterval.allCases.count)
+        XCTAssertEqual(Set(BreakReminderInterval.allCases.map(\.rawValue)).count, BreakReminderInterval.allCases.count)
         XCTAssertEqual(ReactionSensitivity.allCases.count, 3)
     }
 
@@ -79,11 +82,13 @@ import Testing
             roamEnabled: false,
             roamInterval: .threeMinutes,
             showOverFullScreen: true,
-            launchAtLogin: true
+            launchAtLogin: true,
+            breakReminderInterval: .fortyFiveMinutes
         )
         let data = try JSONEncoder().encode(custom)
         let decoded = try JSONDecoder().decode(PokekuteSettings.self, from: data)
         XCTAssertEqual(decoded, custom)
+        XCTAssertEqual(decoded.breakReminderInterval, .fortyFiveMinutes)
     }
 
     @Test
@@ -102,6 +107,7 @@ import Testing
         XCTAssertEqual(settings.roamInterval, defaults.roamInterval)
         XCTAssertEqual(settings.showOverFullScreen, defaults.showOverFullScreen)
         XCTAssertEqual(settings.launchAtLogin, defaults.launchAtLogin)
+        XCTAssertEqual(settings.breakReminderInterval, defaults.breakReminderInterval)
     }
 
     @Test
@@ -125,6 +131,7 @@ import Testing
             "roamInterval": ["seconds": 30],
             "showOverFullScreen": "true",
             "launchAtLogin": 0,
+            "breakReminderInterval": "long",
             "size2": "large",
         ])
         XCTAssertEqual(settings, PokekuteSettings())
@@ -166,6 +173,17 @@ import Testing
         XCTAssertNil(try decode(["displayID": 5_000_000_000]).displayID)
         XCTAssertNil(try decode(["displayID": "1"]).displayID)
         XCTAssertNil(try decode(["displayID": NSNull()]).displayID)
+    }
+
+    @Test
+    func testBreakReminderIntervalOutOfRangeValuesAreClampedAndSnapped() {
+        for (raw, expected) in [(-5, BreakReminderInterval.fifteenMinutes), (15, .fifteenMinutes), (30, .thirtyMinutes),
+                                (45, .fortyFiveMinutes), (60, .sixtyMinutes), (999, .sixtyMinutes)] {
+            XCTAssertEqual(try? decode(["breakReminderInterval": raw]).breakReminderInterval, expected, "decoded \(raw)")
+        }
+        XCTAssertEqual(try? decode(["breakReminderInterval": 30.5]).breakReminderInterval, .thirtyMinutes,
+                       "non-integer numbers fall back to default")
+        XCTAssertEqual(try? decode(["breakReminderInterval": "soon"]).breakReminderInterval, .thirtyMinutes)
     }
 
     @Test

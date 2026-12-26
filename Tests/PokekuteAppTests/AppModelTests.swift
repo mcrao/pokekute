@@ -14,6 +14,7 @@ import UniformTypeIdentifiers
         let settingsStore: SettingsStore
         let probe: FakeActivityProbe
         let login: FakeLoginItemController
+        let sound: FakeSoundPlayer
         let screens: ScreenBox
         let model: AppModel
     }
@@ -27,8 +28,10 @@ import UniformTypeIdentifiers
         saved: PokekuteSettings = PokekuteSettings(),
         screens: [ScreenInfo] = [TestScreens.notchedBuiltIn()],
         customDirectory: URL? = nil,
-        overlay: OverlayController? = nil
+        overlay: OverlayController? = nil,
+        sound: FakeSoundPlayer? = nil
     ) -> Harness {
+        let sound = sound ?? FakeSoundPlayer()
         let store = InMemoryKeyValueStore()
         let settingsStore = SettingsStore(store: store)
         settingsStore.save(saved)
@@ -41,10 +44,11 @@ import UniformTypeIdentifiers
             characterLibrary: library,
             activityProbe: probe,
             loginItemController: login,
+            soundPlayer: sound,
             overlay: overlay,
             screensProvider: { screenBox.value }
         )
-        return Harness(store: store, settingsStore: settingsStore, probe: probe, login: login, screens: screenBox, model: model)
+        return Harness(store: store, settingsStore: settingsStore, probe: probe, login: login, sound: sound, screens: screenBox, model: model)
     }
 
     private func examplesCharactersDirectory() -> URL {
@@ -150,6 +154,7 @@ import UniformTypeIdentifiers
             settings.roamEnabled = true
             settings.roamInterval = .thirtySeconds
             settings.showOverFullScreen = true
+            settings.breakReminderInterval = .fortyFiveMinutes
         }
 
         let persisted = harness.settingsStore.load()
@@ -164,6 +169,7 @@ import UniformTypeIdentifiers
         XCTAssertTrue(persisted.roamEnabled)
         XCTAssertEqual(persisted.roamInterval, .thirtySeconds)
         XCTAssertTrue(persisted.showOverFullScreen)
+        XCTAssertEqual(persisted.breakReminderInterval, .fortyFiveMinutes)
         XCTAssertEqual(harness.model.activeScreenID, 2)
     }
 
@@ -209,6 +215,94 @@ import UniformTypeIdentifiers
         XCTAssertEqual(overlay.petPanel.frame, expected)
         XCTAssertTrue(overlay.petPanel.isVisible)
         XCTAssertFalse(overlay.pillPanel.isVisible, "A hardware notch needs no simulated pill")
+    }
+
+    // MARK: - Break reminder
+
+    @Test
+    func testStartingBreakReminderPersistsDurationAndChimesOnceWithCheerWhenTimeIsUp() {
+        let harness = makeHarness()
+        harness.model.start()
+        defer { harness.model.stop() }
+        let startedAt = ProcessInfo.processInfo.systemUptime
+
+        harness.model.startBreakReminder(interval: .fifteenMinutes)
+        XCTAssertTrue(harness.model.breakReminder.isRunning)
+        XCTAssertEqual(harness.model.breakReminder.phase, .running)
+        XCTAssertEqual(harness.model.breakReminder.interval, .fifteenMinutes)
+        XCTAssertEqual(harness.model.settings.breakReminderInterval, .fifteenMinutes)
+        XCTAssertEqual(harness.settingsStore.load().breakReminderInterval, .fifteenMinutes)
+        XCTAssertGreaterThan(harness.model.breakReminder.remainingSeconds, 895)
+        XCTAssertLessThanOrEqual(harness.model.breakReminder.remainingSeconds, 900)
+        XCTAssertEqual(harness.sound.playCount, 0)
+
+        harness.model.tick(at: startedAt + 899)
+        XCTAssertTrue(harness.model.breakReminder.isRunning)
+        XCTAssertEqual(harness.sound.playCount, 0)
+        XCTAssertNotEqual(harness.model.petState.clip, .cheer)
+
+        harness.model.tick(at: startedAt + 901)
+        XCTAssertEqual(harness.model.breakReminder.phase, .finished)
+        XCTAssertEqual(harness.model.breakReminder.remainingSeconds, 0)
+        XCTAssertEqual(harness.model.breakReminder.remainingText, "0:00")
+        XCTAssertEqual(harness.sound.playCount, 1)
+        XCTAssertEqual(harness.model.petState.clip, .cheer, "Pikachu should cheer alongside the chime")
+
+        harness.model.tick(at: startedAt + 902)
+        XCTAssertEqual(harness.sound.playCount, 1, "The reminder chimes exactly once")
+        XCTAssertEqual(harness.model.breakReminder.phase, .finished)
+
+        harness.model.stopBreakReminder()
+        XCTAssertEqual(harness.model.breakReminder, .idle)
+        XCTAssertFalse(harness.model.breakReminder.isActive)
+    }
+
+    @Test
+    func testBreakReminderUsesSavedDurationAndResetRestoresDefaults() {
+        var saved = PokekuteSettings()
+        saved.breakReminderInterval = .sixtyMinutes
+        let harness = makeHarness(saved: saved)
+        harness.model.start()
+        defer { harness.model.stop() }
+
+        harness.model.startBreakReminder()
+        XCTAssertTrue(harness.model.breakReminder.isRunning)
+        XCTAssertEqual(harness.model.breakReminder.interval, .sixtyMinutes)
+        XCTAssertGreaterThan(harness.model.breakReminder.remainingSeconds, 3595)
+        XCTAssertLessThanOrEqual(harness.model.breakReminder.remainingSeconds, 3600)
+
+        harness.model.playBreakReminderSound()
+        XCTAssertEqual(harness.sound.playCount, 1, "Test Sound plays the chime immediately")
+
+        harness.model.resetSettings()
+        XCTAssertEqual(harness.model.breakReminder, .idle)
+        XCTAssertEqual(harness.model.settings.breakReminderInterval, .thirtyMinutes)
+        XCTAssertEqual(harness.settingsStore.load(), PokekuteSettings())
+    }
+
+    @Test
+    func testPikachuChimeIsAWellFormedNonSilentDeterministicWAV() {
+        let data = PikachuChime.wavData()
+        func tag(_ range: Range<Int>) -> String {
+            String(data: data.subdata(in: range), encoding: .ascii) ?? ""
+        }
+        func uint32(at offset: Int) -> UInt32 {
+            data[offset..<offset + 4].reversed().reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }
+        }
+        XCTAssertEqual(tag(0..<4), "RIFF")
+        XCTAssertEqual(tag(8..<12), "WAVE")
+        XCTAssertEqual(tag(12..<16), "fmt ")
+        XCTAssertEqual(tag(36..<40), "data")
+        XCTAssertEqual(uint32(at: 24), 44_100, "sample rate")
+        XCTAssertEqual(uint32(at: 40), UInt32(data.count - 44), "data chunk length")
+        let samples = stride(from: 44, to: data.count - 1, by: 2).map { offset in
+            Int16(bitPattern: UInt16(data[offset]) | (UInt16(data[offset + 1]) << 8))
+        }
+        XCTAssertGreaterThan(samples.count, 20_000)
+        XCTAssertTrue(samples.contains { abs(Int($0)) > 2_000 }, "the chime must not be silent")
+        XCTAssertEqual(data, PikachuChime.wavData(), "the generated sound is deterministic")
+        _ = NSApplication.shared
+        XCTAssertNotNil(NSSound(data: data), "AppKit should accept the generated WAV without an audio asset")
     }
 
     // MARK: - Activity and behaviour

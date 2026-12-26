@@ -9,7 +9,7 @@ final class SettingsWindowController: NSWindowController {
     init(model: AppModel) {
         let hosting = NSHostingView(rootView: SettingsView(model: model))
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 500, height: 680),
+            contentRect: NSRect(x: 0, y: 0, width: 500, height: 780),
             styleMask: [.titled, .closable, .miniaturizable],
             backing: .buffered,
             defer: false

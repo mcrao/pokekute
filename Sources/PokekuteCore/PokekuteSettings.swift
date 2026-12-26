@@ -16,6 +16,8 @@ public struct PokekuteSettings: Codable, Equatable, Sendable {
     public var roamInterval: RoamInterval
     public var showOverFullScreen: Bool
     public var launchAtLogin: Bool
+    /// Preferred stretch for the break reminder; starting a timer uses this unless another is chosen.
+    public var breakReminderInterval: BreakReminderInterval
 
     public init(
         characterID: String = CharacterLibrary.builtInID,
@@ -29,7 +31,8 @@ public struct PokekuteSettings: Codable, Equatable, Sendable {
         roamEnabled: Bool = true,
         roamInterval: RoamInterval = .ninetySeconds,
         showOverFullScreen: Bool = false,
-        launchAtLogin: Bool = false
+        launchAtLogin: Bool = false,
+        breakReminderInterval: BreakReminderInterval = .thirtyMinutes
     ) {
         self.characterID = characterID
         self.perch = perch
@@ -43,11 +46,13 @@ public struct PokekuteSettings: Codable, Equatable, Sendable {
         self.roamInterval = roamInterval
         self.showOverFullScreen = showOverFullScreen
         self.launchAtLogin = launchAtLogin
+        self.breakReminderInterval = breakReminderInterval
     }
 
     private enum CodingKeys: String, CodingKey {
         case characterID, perch, displayID, size, reactToActivity, sensitivity
         case napTimeout, idleFlourishes, roamEnabled, roamInterval, showOverFullScreen, launchAtLogin
+        case breakReminderInterval
     }
 
     public init(from decoder: Decoder) throws {
@@ -72,6 +77,8 @@ public struct PokekuteSettings: Codable, Equatable, Sendable {
         roamInterval = storedRoamInterval.map { RoamInterval.clamped(seconds: $0) } ?? defaults.roamInterval
         showOverFullScreen = (try? container.decodeIfPresent(Bool.self, forKey: .showOverFullScreen)) ?? defaults.showOverFullScreen
         launchAtLogin = (try? container.decodeIfPresent(Bool.self, forKey: .launchAtLogin)) ?? defaults.launchAtLogin
+        let storedBreakMinutes: Int? = (try? container.decodeIfPresent(Int.self, forKey: .breakReminderInterval)) ?? nil
+        breakReminderInterval = storedBreakMinutes.map { BreakReminderInterval.clamped(minutes: $0) } ?? defaults.breakReminderInterval
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -88,6 +95,7 @@ public struct PokekuteSettings: Codable, Equatable, Sendable {
         try container.encode(roamInterval, forKey: .roamInterval)
         try container.encode(showOverFullScreen, forKey: .showOverFullScreen)
         try container.encode(launchAtLogin, forKey: .launchAtLogin)
+        try container.encode(breakReminderInterval, forKey: .breakReminderInterval)
     }
 
     public var behaviorConfig: BehaviorConfig {

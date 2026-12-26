@@ -15,7 +15,8 @@ import Testing
         func setEnabled(_ enabled: Bool) throws { isEnabled = enabled }
     }
 
-    private func makeModel() -> AppModel {
+    private func makeModel(sound: FakeSoundPlayer? = nil) -> AppModel {
+        let sound = sound ?? FakeSoundPlayer()
         let settingsStore = SettingsStore(store: InMemoryKeyValueStore())
         let screen = TestScreens.notchedBuiltIn()
         return AppModel(
@@ -23,6 +24,7 @@ import Testing
             characterLibrary: CharacterLibrary(customDirectory: nil),
             activityProbe: StubProbe(),
             loginItemController: StubLoginItem(),
+            soundPlayer: sound,
             overlay: nil,
             screensProvider: { [screen] }
         )
@@ -41,7 +43,7 @@ import Testing
         let titles = menu.items.map(\.title)
         XCTAssertEqual(titles, [
             "Cheer!", "Wink", "Take a Nap", "Move to Next Perch", "",
-            "Perch", "Character", "",
+            "Perch", "Character", "Break Reminder", "",
             "Hide Pokekute", "Settings…", "Launch at Login", "",
             "About Pokekute", "Quit Pokekute",
         ])
@@ -60,8 +62,54 @@ import Testing
             "Reveal Characters Folder…", "Reload Characters",
         ])
 
+        let breakMenu = try #require(menu.items.first { $0.title == "Break Reminder" }?.submenu)
+        XCTAssertEqual(breakMenu.items.map(\.title), [
+            "Start 15-Minute Reminder", "Start 30-Minute Reminder",
+            "Start 45-Minute Reminder", "Start 60-Minute Reminder", "",
+            "Test Pikachu Sound",
+        ])
+        XCTAssertEqual(breakMenu.items.filter { $0.state == .on }.map(\.title), ["Start 30-Minute Reminder"])
+
         let launchLogin = try #require(menu.items.first { $0.title == "Launch at Login" })
         XCTAssertEqual(launchLogin.state, .off)
+    }
+
+    @Test
+    func testBreakReminderMenuStartsShowsCountdownStopsAndTestsSound() throws {
+        _ = NSApplication.shared
+        let sound = FakeSoundPlayer()
+        let model = makeModel(sound: sound)
+        let controller = StatusBarController(model: model, onOpenSettings: {}, onOpenAbout: {})
+        defer { NSStatusBar.system.removeStatusItem(controller.statusItem) }
+        model.start()
+        defer { model.stop() }
+
+        let menu = try #require(controller.statusItem.menu)
+        let idleMenu = try #require(menu.items.first { $0.title == "Break Reminder" }?.submenu)
+        let start45 = try #require(idleMenu.items.first { $0.title == "Start 45-Minute Reminder" })
+        _ = start45.target?.perform(start45.action, with: start45)
+        XCTAssertTrue(model.breakReminder.isRunning)
+        XCTAssertEqual(model.breakReminder.interval, .fortyFiveMinutes)
+        XCTAssertEqual(model.settings.breakReminderInterval, .fortyFiveMinutes)
+        XCTAssertEqual(sound.playCount, 0)
+
+        controller.menuNeedsUpdate(menu)
+        let runningMenu = try #require(menu.items.first { $0.title == "Break Reminder" }?.submenu)
+        XCTAssertTrue(runningMenu.items.first?.title.hasPrefix("Next break in 45:") ?? false)
+        XCTAssertFalse(runningMenu.items.first?.isEnabled ?? true, "The countdown row is informational")
+        XCTAssertEqual(runningMenu.items.filter { $0.state == .on }.map(\.title), ["Start 45-Minute Reminder"])
+        let testSound = try #require(runningMenu.items.first { $0.title == "Test Pikachu Sound" })
+        _ = testSound.target?.perform(testSound.action, with: testSound)
+        XCTAssertEqual(sound.playCount, 1)
+        let stop = try #require(runningMenu.items.first { $0.title == "Stop Break Reminder" })
+        _ = stop.target?.perform(stop.action, with: stop)
+        XCTAssertFalse(model.breakReminder.isRunning)
+        XCTAssertEqual(model.breakReminder.phase, .idle)
+
+        controller.menuNeedsUpdate(menu)
+        let stoppedMenu = try #require(menu.items.first { $0.title == "Break Reminder" }?.submenu)
+        XCTAssertNil(stoppedMenu.items.first { $0.title == "Stop Break Reminder" })
+        XCTAssertFalse(stoppedMenu.items.contains { $0.title.hasPrefix("Next break in ") })
     }
 
     @Test
