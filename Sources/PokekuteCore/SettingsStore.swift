@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 
 public struct SettingsStore {
@@ -23,7 +22,7 @@ public struct SettingsStore {
         store.set(data, forKey: Self.storageKey)
     }
 
-    public func reset() {
+    func reset() {
         store.set(nil, forKey: Self.storageKey)
     }
 }

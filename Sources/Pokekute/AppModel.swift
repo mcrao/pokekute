@@ -12,7 +12,6 @@ final class AppModel: NSObject, ObservableObject {
         let plan: TravelPlan
         let startedAt: TimeInterval
         let destination: Placement
-        let screen: ScreenInfo
     }
 
     @Published private(set) var settings: PokekuteSettings
@@ -81,12 +80,6 @@ final class AppModel: NSObject, ObservableObject {
         super.init()
     }
 
-    var currentCharacterName: String { currentCharacter.name }
-
-    var charactersDirectoryPath: String {
-        characterLibrary.customDirectory?.path ?? ""
-    }
-
     // MARK: - Lifecycle
 
     func start() {
@@ -132,21 +125,24 @@ final class AppModel: NSObject, ObservableObject {
 
     // MARK: - Tick
 
-    private func tick(at now: TimeInterval) {
-        let activity: PetActivity
-        if settings.reactToActivity {
-            let delta = activityDetector.ingest(activityProbe.sample(), at: now)
-            activity = PetActivity(keyPresses: delta.keyPresses, mouseClicks: delta.mouseClicks)
-        } else {
-            activityDetector.reset()
-            activity = .none
-        }
+    /// Read-only state exposed to the app test target; production code reads these internally.
+    var activeScreenID: UInt32? { activeScreen?.id }
+    var activeCharacterID: String { currentCharacter.id }
+    var isTravelling: Bool { travel != nil }
+
+    /// Advances the whole app one step. Internal rather than private so tests can drive time directly.
+    func tick(at now: TimeInterval) {
+        let delta = activityDetector.ingest(activityProbe.sample(), at: now)
+        let inputObserved = delta.keyPresses > 0 || delta.mouseClicks > 0
+        let activity = settings.reactToActivity
+            ? PetActivity(keyPresses: delta.keyPresses, mouseClicks: delta.mouseClicks)
+            : PetActivity(inputObserved: inputObserved)
 
         petState = brain.advance(to: now, activity: activity)
 
         let shouldRoam = roamScheduler.shouldRoam(
             at: now,
-            isEnabled: settings.roamEnabled,
+            isEnabled: settings.roamEnabled && isPetVisible,
             interval: settings.roamInterval.seconds,
             isSleeping: petState.isSleeping,
             isTravelling: travel != nil
@@ -278,16 +274,28 @@ final class AppModel: NSObject, ObservableObject {
         guard new != old else { return }
         settings = new
 
-        if settings.characterID != old.characterID {
-            let resolved = Self.resolveCharacter(id: settings.characterID, in: librarySnapshot)
-            if resolved.id != settings.characterID {
-                settings.characterID = resolved.id
-            }
-            if resolved.id != currentCharacter.id {
-                switchCharacter(to: resolved)
-            }
-        }
+        applyCharacterChange(from: old)
+        applyBehaviorChange(from: old)
+        applyOverlayChange(from: old)
+        applyLoginItemChange(from: old)
+        applyPlacementChange(from: old, at: now)
 
+        settingsStore.save(settings)
+        render(at: now)
+    }
+
+    private func applyCharacterChange(from old: PokekuteSettings) {
+        guard settings.characterID != old.characterID else { return }
+        let resolved = Self.resolveCharacter(id: settings.characterID, in: librarySnapshot)
+        if resolved.id != settings.characterID {
+            settings.characterID = resolved.id
+        }
+        if resolved.id != currentCharacter.id {
+            switchCharacter(to: resolved)
+        }
+    }
+
+    private func applyBehaviorChange(from old: PokekuteSettings) {
         if settings.sensitivity != old.sensitivity
             || settings.napTimeout != old.napTimeout
             || settings.idleFlourishes != old.idleFlourishes {
@@ -296,13 +304,19 @@ final class AppModel: NSObject, ObservableObject {
         if old.reactToActivity && !settings.reactToActivity {
             activityDetector.reset()
         }
-        if settings.launchAtLogin != old.launchAtLogin {
-            applyLaunchAtLoginChange(desired: settings.launchAtLogin, previous: old.launchAtLogin)
-        }
-        if settings.showOverFullScreen != old.showOverFullScreen {
-            overlay?.setCollectionBehavior(showsOverFullScreen: settings.showOverFullScreen)
-        }
+    }
 
+    private func applyOverlayChange(from old: PokekuteSettings) {
+        guard settings.showOverFullScreen != old.showOverFullScreen else { return }
+        overlay?.setCollectionBehavior(showsOverFullScreen: settings.showOverFullScreen)
+    }
+
+    private func applyLoginItemChange(from old: PokekuteSettings) {
+        guard settings.launchAtLogin != old.launchAtLogin else { return }
+        applyLaunchAtLoginChange(desired: settings.launchAtLogin, previous: old.launchAtLogin)
+    }
+
+    private func applyPlacementChange(from old: PokekuteSettings, at now: TimeInterval) {
         let oldScreenID = activeScreen?.id
         if settings.displayID != old.displayID {
             activeScreen = DisplaySelector.resolve(screens: screens, preferredID: settings.displayID)
@@ -323,9 +337,6 @@ final class AppModel: NSObject, ObservableObject {
             let destination = ScenePlanner.plan(screen: screen, perch: settings.perch, petSize: settings.size.points)
             startTravel(from: currentOrigin(at: now), to: destination, screen: screen, at: now)
         }
-
-        settingsStore.save(settings)
-        render(at: now)
     }
 
     // MARK: - Display and travel
@@ -392,7 +403,7 @@ final class AppModel: NSObject, ObservableObject {
             render(at: now)
             return
         }
-        travel = TravelState(plan: plan, startedAt: now, destination: destination, screen: screen)
+        travel = TravelState(plan: plan, startedAt: now, destination: destination)
         render(at: now)
     }
 

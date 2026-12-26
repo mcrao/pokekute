@@ -96,7 +96,7 @@ public enum PixelRenderer {
         )
     }
 
-    public static func pngData(for frame: SpriteFrame, palette: PixelPalette, scale: Int = 1, background: PixelColor? = nil) -> Data? {
+    static func pngData(for frame: SpriteFrame, palette: PixelPalette, scale: Int = 1, background: PixelColor? = nil) -> Data? {
         guard let image = scaledCGImage(for: frame, palette: palette, scale: scale, background: background) else { return nil }
         return pngData(for: image)
     }

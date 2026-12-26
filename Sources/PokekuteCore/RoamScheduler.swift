@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 
 /// Decides when the pet should wander to its next perch. Never fires while asleep or already travelling.
@@ -11,12 +10,12 @@ public struct RoamScheduler: Equatable, Sendable {
     }
 
     /// Restart the countdown from `now`. A non-positive interval disables roaming.
-    public mutating func reset(at now: TimeInterval, interval: TimeInterval) {
+    mutating func reset(at now: TimeInterval, interval: TimeInterval) {
         lastInterval = max(0, interval)
         nextRoamAt = lastInterval > 0 ? now + lastInterval : nil
     }
 
-    public mutating func disable() {
+    mutating func disable() {
         nextRoamAt = nil
     }
 

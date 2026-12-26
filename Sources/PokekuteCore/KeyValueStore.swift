@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 
 /// Tiny persistence seam: `UserDefaults` in the app, in-memory in tests.

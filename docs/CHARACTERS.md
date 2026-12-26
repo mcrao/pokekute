@@ -31,7 +31,7 @@ A complete, runnable example lives in [`Examples/Characters/ember.pokechar/chara
 | `name` | yes | Display name, non-empty. |
 | `author` | no | Free text. |
 | `summary` | no | Free text. |
-| `canvas` | yes | `{ "width": W, "height": H }`, each 8–64 pixels. |
+| `canvas` | yes | `{ "width": W, "height": H }`, square (`W == H`), each 8–64 pixels. |
 | `palette` | yes | Map of single-character keys to colours. See below. |
 | `frames` | yes | Map of frame names to arrays of row strings. |
 | `animations` | yes | Map of clip names to `{ "frames": [...], "frameDurationMs": [...] }`. `idle` is required. |
@@ -107,13 +107,13 @@ This 8×8 blob has a single `idle` frame and is valid on its own. Save it as `bl
 }
 ```
 
-Pokekute renders it at 48, 96, or 144 pt using nearest-neighbour scaling, so every art pixel stays square and crisp. Everything else (blinking, typing, sleep, walking) reuses the idle frame until you add more clips.
+Pokekute renders it at 48, 96, or 144 pt using nearest-neighbour scaling. Choose a canvas whose side divides the target pixel counts evenly if you want perfectly even pixel widths everywhere: 48×48 (what Pikachu uses) or 24×24 (Ember) work at every size on 1× and 2× displays; 16×16 and 32×32 also work on 2× Retina displays. Other square sizes still render with nearest-neighbour sampling, but some pixels will be a device pixel wider than their neighbours. Everything else (blinking, typing, sleep, walking) reuses the idle frame until you add more clips.
 
 ## Limits and validation
 
 - `character.json` may be at most **512 KB**.
-- Canvas dimensions: 8–64 px per side. At most 96 frames. At most 32 colours. Durations: `(0, 5000]` ms.
-- The loader validates the format version, id, dimensions, palette keys and colours, frame rows, palette references, animation names, frame references, duplicate frames in a clip, and durations.
+- Canvas must be square, 8–64 px per side. At most 96 frames. At most 32 colours. Durations: `(0, 5000]` ms.
+- The loader validates the format version, id, square dimensions, palette keys and colours, frame rows, palette references, animation names, frame references, duplicate frames in a clip, and durations. Animations are checked in sorted name order, so a bundle with several problems always reports the same first error.
 - Error messages point at the offending frame, row, or animation, for example:
   `Frame "idle-0" row 3 has 23 characters; canvas width is 24.` or `Animation "idle" lists 1 durations for 2 frames.`
 - If a bundle is a plain file rather than a folder, or has no `character.json`, it is skipped with an explanation in **Settings › Character**.

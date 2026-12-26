@@ -6,7 +6,7 @@ SHELL := /bin/bash
 CLT_FRAMEWORKS := /Library/Developer/CommandLineTools/Library/Developer/Frameworks
 CLT_LIBRARIES := /Library/Developer/CommandLineTools/Library/Developer/usr/lib
 
-.PHONY: build app install dist test preview clean
+.PHONY: build app install dist test preview smoke clean
 
 build:
 	swift build
@@ -35,6 +35,10 @@ test:
 
 preview:
 	swift run Pokekute --export-preview docs/preview.png
+	swift run Pokekute --export-character-preview Examples/Characters/ember.pokechar/character.json docs/ember-preview.png
+
+smoke: app
+	./scripts/smoke-test.sh dist/Pokekute.app
 
 clean:
 	rm -rf .build build dist

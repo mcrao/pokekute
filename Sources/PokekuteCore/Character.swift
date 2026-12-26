@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 
 /// A complete, validated character: art, palette, and semantic animation clips.
@@ -34,10 +33,11 @@ public struct Character: Equatable, Sendable {
         guard Self.dimensionRange.contains(width), Self.dimensionRange.contains(height) else {
             throw CharacterError.invalidDimensions(width: width, height: height)
         }
+        guard width == height else { throw CharacterError.nonSquareCanvas(width: width, height: height) }
         guard palette.count >= 2 else { throw CharacterError.emptyPalette }
         guard palette.count <= Self.maximumColors + 1 else { throw CharacterError.tooManyColors(palette.count - 1) }
         guard frames.count <= Self.maximumFrames else { throw CharacterError.tooManyFrames(frames.count) }
-        guard !frames.isEmpty else { throw CharacterError.missingRequiredAnimation(ClipKind.idle.rawValue) }
+        guard !frames.isEmpty else { throw CharacterError.noFrames }
 
         for (frameIndex, frame) in frames.enumerated() {
             guard frame.width == width, frame.height == height else {
@@ -48,7 +48,8 @@ public struct Character: Equatable, Sendable {
             }
         }
 
-        for (kind, clip) in clips {
+        for kind in clips.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
+            guard let clip = clips[kind] else { continue }
             guard !clip.frameIndices.isEmpty, !clip.frameDurations.isEmpty else {
                 throw CharacterError.emptyAnimation(kind.rawValue)
             }
@@ -64,6 +65,10 @@ public struct Character: Equatable, Sendable {
             }
             for frameIndex in clip.frameIndices where !frames.indices.contains(frameIndex) {
                 throw CharacterError.invalidFrameReference(animation: kind.rawValue, frame: "frame-\(frameIndex)")
+            }
+            var seen: Set<Int> = []
+            for frameIndex in clip.frameIndices where !seen.insert(frameIndex).inserted {
+                throw CharacterError.duplicateAnimationFrame(animation: kind.rawValue, frame: "frame-\(frameIndex)")
             }
         }
         guard clips[.idle] != nil else { throw CharacterError.missingRequiredAnimation(ClipKind.idle.rawValue) }
@@ -88,7 +93,8 @@ public struct Character: Equatable, Sendable {
         return true
     }
 
-    public func hasClip(_ kind: ClipKind) -> Bool {
+    /// True when the character defines `kind` directly (without falling back).
+    func hasClip(_ kind: ClipKind) -> Bool {
         clips[kind] != nil
     }
 
@@ -111,8 +117,8 @@ public struct Character: Equatable, Sendable {
         return ResolvedClip(kind: .idle, frameIndices: [0], durations: [1], loops: true)
     }
 
-    /// Returns the frame index and whether a one-shot clip has finished.
-    public func frameIndex(for kind: ClipKind, elapsed: TimeInterval) -> (frameIndex: Int, finished: Bool) {
+    /// Convenience wrapper around `resolvedClip(for:)` sampled at `elapsed` seconds.
+    func frameIndex(for kind: ClipKind, elapsed: TimeInterval) -> (frameIndex: Int, finished: Bool) {
         resolvedClip(for: kind).frameIndex(at: elapsed)
     }
 }

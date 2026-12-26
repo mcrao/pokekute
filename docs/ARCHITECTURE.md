@@ -50,14 +50,17 @@ A 30 Hz `Timer` drives `AppModel.tick(at:)`:
 
 ## Testing
 
-`Tests/PokekuteCoreTests` covers character and loader validation, pixel rendering, activity detection, brain transitions and determinism, placement/travel geometry, display selection, settings decoding, the character library, and the shipped Ember example.
+`Tests/PokekuteCoreTests` (150 tests) covers character and loader validation, pixel rendering, activity detection, brain transitions and determinism, placement/travel geometry, display selection, settings decoding, the character library, and the shipped Ember example.
 
-Tests are written in XCTest style with `import Testing` and a small local `XCTestShim` of `XCTAssert*` helpers. Apple Command Line Tools ship the Swift Testing framework but not the XCTest module, and SwiftPM does not add the CLT framework search paths for test targets on CLT-only installs. `make test` supplies those search paths when needed; full Xcode installs run plain `swift test`.
+`Tests/PokekuteAppTests` (23 tests) covers the app shell: `AppModel` driven with fake `ActivityProbing`, `LoginItemControlling`, and in-memory settings stores (startup fallback, live settings apply and persistence, travel and size changes, display disconnect fallback, reactions-off nap timer, character switching, launch-at-login revert paths, hidden/roaming behaviour), `OverlayController` panel flags and geometry, and the status-menu structure and actions. Because the login-item seam now has a real test fake, the app can test failure paths without touching `SMAppService`.
+
+Tests are written in XCTest style with `import Testing` and a small local `XCTestShim` of `XCTAssert*` helpers (one copy per test target). Apple Command Line Tools ship the Swift Testing framework but not the XCTest module, and SwiftPM does not add the CLT framework search paths for test targets on CLT-only installs. `make test` supplies those search paths when needed; full Xcode installs run plain `swift test`.
 
 ## Export modes
 
 `Pokekute` is both the app and a small CLI:
 
 - `--export-preview <png>` renders the contact sheet in `docs/preview.png`.
+- `--export-character-preview <bundle-or-json> <png>` renders the same sheet for a custom character, such as `docs/ember-preview.png`.
 - `--export-iconset <dir>` writes an `AppIcon.iconset` folder from the same Pikachu art the app displays; `scripts/build-app.sh` converts it to `.icns` with `iconutil`.
 - `--version` and `--help` print metadata and usage.

@@ -1,4 +1,5 @@
 import Foundation
+import PokekuteCore
 
 /// Runs the non-UI command-line modes. A `nil` result means "launch the menu-bar app".
 enum CommandLineInterface {
@@ -8,6 +9,8 @@ enum CommandLineInterface {
     Usage:
       Pokekute                         Launch the menu-bar companion
       Pokekute --export-preview <png>  Write a PNG contact sheet of every clip and frame
+      Pokekute --export-character-preview <bundle-or-json> <png>
+                                       Write a contact sheet for any .pokechar character
       Pokekute --export-iconset <dir>  Write an AppIcon.iconset folder (convert with iconutil)
       Pokekute --version               Print the version
       Pokekute --help                  Show this help
@@ -36,6 +39,25 @@ enum CommandLineInterface {
                 return 0
             } catch {
                 return failure("Preview export failed: \(error.localizedDescription)")
+            }
+        case "--export-character-preview":
+            guard arguments.count == 3 else {
+                return usageError("--export-character-preview requires a character path and an output path")
+            }
+            do {
+                var source = URL(fileURLWithPath: arguments[1])
+                if source.hasDirectoryPath || !source.pathExtension.lowercased().contains("json") {
+                    let bundleURL = source.appendingPathComponent("character.json")
+                    if FileManager.default.fileExists(atPath: bundleURL.path) {
+                        source = bundleURL
+                    }
+                }
+                let character = try CharacterJSONLoader.load(from: source)
+                try ArtExporter.exportPreview(to: URL(fileURLWithPath: arguments[2]), character: character)
+                print("Wrote preview to \(arguments[2])")
+                return 0
+            } catch {
+                return failure("Character preview export failed: \(error.localizedDescription)")
             }
         case "--export-iconset":
             guard arguments.count == 2 else {

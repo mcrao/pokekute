@@ -1,18 +1,18 @@
 import Foundation
 
 /// A small indexed-colour drawing surface used to author built-in pixel art.
-public struct PixelCanvas: Equatable, Sendable {
-    public let width: Int
-    public let height: Int
-    public private(set) var pixels: [UInt8]
+struct PixelCanvas: Equatable, Sendable {
+    let width: Int
+    let height: Int
+    private(set) var pixels: [UInt8]
 
-    public init(width: Int, height: Int) {
+    init(width: Int, height: Int) {
         self.width = max(0, width)
         self.height = max(0, height)
         self.pixels = Array(repeating: 0, count: self.width * self.height)
     }
 
-    public subscript(x: Int, y: Int) -> UInt8 {
+    subscript(x: Int, y: Int) -> UInt8 {
         get {
             guard (0..<width).contains(x), (0..<height).contains(y) else { return 0 }
             return pixels[y * width + x]
@@ -23,7 +23,7 @@ public struct PixelCanvas: Equatable, Sendable {
         }
     }
 
-    public mutating func fillRect(x: Int, y: Int, width rectWidth: Int, height rectHeight: Int, index: UInt8) {
+    mutating func fillRect(x: Int, y: Int, width rectWidth: Int, height rectHeight: Int, index: UInt8) {
         guard rectWidth > 0, rectHeight > 0 else { return }
         for row in y..<(y + rectHeight) {
             for column in x..<(x + rectWidth) {
@@ -33,7 +33,7 @@ public struct PixelCanvas: Equatable, Sendable {
     }
 
     /// Fills an inclusive pixel ellipse. A radius of zero is ignored.
-    public mutating func fillEllipse(cx: Int, cy: Int, rx: Int, ry: Int, index: UInt8) {
+    mutating func fillEllipse(cx: Int, cy: Int, rx: Int, ry: Int, index: UInt8) {
         guard rx > 0, ry > 0 else { return }
         let rxSquared = rx * rx
         let rySquared = ry * ry
@@ -47,7 +47,7 @@ public struct PixelCanvas: Equatable, Sendable {
     }
 
     /// Fills a polygon using an even-odd scanline rule at integer pixel centres.
-    public mutating func fillPolygon(_ points: [(Int, Int)], index: UInt8) {
+    mutating func fillPolygon(_ points: [(Int, Int)], index: UInt8) {
         guard points.count >= 3 else { return }
         let minY = points.map(\.1).min() ?? 0
         let maxY = points.map(\.1).max() ?? 0
@@ -77,7 +77,7 @@ public struct PixelCanvas: Equatable, Sendable {
     }
 
     /// Stamps a square brush of `brush × brush` pixels centred on (x, y).
-    public mutating func stamp(brush: Int, cx: Int, cy: Int, index: UInt8) {
+    mutating func stamp(brush: Int, cx: Int, cy: Int, index: UInt8) {
         guard brush > 0 else { return }
         let start = -(brush / 2)
         for dy in start..<(start + brush) {
@@ -88,7 +88,7 @@ public struct PixelCanvas: Equatable, Sendable {
     }
 
     /// Draws a connected thick stroke through `points`, stamping a square brush along each segment.
-    public mutating func stroke(_ points: [(Int, Int)], brush: Int, index: UInt8) {
+    mutating func stroke(_ points: [(Int, Int)], brush: Int, index: UInt8) {
         guard let first = points.first else { return }
         if points.count == 1 {
             stamp(brush: brush, cx: first.0, cy: first.1, index: index)
@@ -106,7 +106,7 @@ public struct PixelCanvas: Equatable, Sendable {
         }
     }
 
-    public func makeFrame() -> SpriteFrame? {
+    func makeFrame() -> SpriteFrame? {
         try? SpriteFrame(width: width, height: height, pixels: pixels)
     }
 }

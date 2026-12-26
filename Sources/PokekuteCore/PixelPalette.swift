@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 
 /// Ordered colour table. Index `0` is always transparent.

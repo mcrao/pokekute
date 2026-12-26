@@ -37,18 +37,18 @@ public enum PikachuArt {
 
     static let palette = PixelPalette(colors: [
         .clear,
-        PixelColor(hex: "#2B1D18") ?? .clear, // ink outline
-        PixelColor(hex: "#171313") ?? .clear, // ear tips, eyes
-        PixelColor(hex: "#FFD43B") ?? .clear, // Pikachu yellow
-        PixelColor(hex: "#FFEA75") ?? .clear, // highlight
-        PixelColor(hex: "#F2A91D") ?? .clear, // shade
-        PixelColor(hex: "#F04B3F") ?? .clear, // cheeks
-        PixelColor(hex: "#FF9B85") ?? .clear, // cheek glow, tongue
-        PixelColor(hex: "#FFFFFF") ?? .clear, // glints, sparks
-        PixelColor(hex: "#A45E2A") ?? .clear, // tail base brown
-        PixelColor(hex: "#6F3D1D") ?? .clear, // unused accent kept for palette richness
-        PixelColor(hex: "#69E4FF") ?? .clear, // electric cyan
-        PixelColor(hex: "#FF7A9C") ?? .clear, // hearts
+        PixelColor(r: 0x2B, g: 0x1D, b: 0x18), // ink outline
+        PixelColor(r: 0x17, g: 0x13, b: 0x13), // ear tips, eyes
+        PixelColor(r: 0xFF, g: 0xD4, b: 0x3B), // Pikachu yellow
+        PixelColor(r: 0xFF, g: 0xEA, b: 0x75), // highlight
+        PixelColor(r: 0xF2, g: 0xA9, b: 0x1D), // shade
+        PixelColor(r: 0xF0, g: 0x4B, b: 0x3F), // cheeks
+        PixelColor(r: 0xFF, g: 0x9B, b: 0x85), // cheek glow, tongue
+        PixelColor(r: 0xFF, g: 0xFF, b: 0xFF), // glints, sparks
+        PixelColor(r: 0xA4, g: 0x5E, b: 0x2A), // tail base brown
+        PixelColor(r: 0x6F, g: 0x3D, b: 0x1D), // deep tail shadow
+        PixelColor(r: 0x69, g: 0xE4, b: 0xFF), // electric cyan
+        PixelColor(r: 0xFF, g: 0x7A, b: 0x9C), // hearts
     ])
 
     // MARK: - Pose model
@@ -108,6 +108,7 @@ public enum PikachuArt {
         add("ears-0", Pose(earLeft: (-1, -1), tail: .rest))
         add("ears-1", Pose(earLeft: (-1, 0), earRight: (1, -1), tail: .swishA))
         add("ears-2", Pose(bounce: -1, earLeft: (0, -1), earRight: (1, -1), tail: .swishA))
+        add("ears-3", Pose(bounce: 1, earLeft: (0, 0), earRight: (0, 0), tail: .swishB))
 
         // Wink with a tiny sparkle.
         add("wink", Pose(eyes: .wink, tail: .swishA, effects: [.sparkle(x: 5, y: 25, big: false)]))
@@ -172,7 +173,7 @@ public enum PikachuArt {
         let clips: [ClipKind: AnimationClip] = Dictionary(uniqueKeysWithValues: [
             clip(.idle, ["idle-0", "idle-1", "idle-2", "idle-3"], [0.46, 0.40, 0.46, 0.40]),
             clip(.blink, ["blink"], [0.15]),
-            clip(.ears, ["ears-0", "ears-1", "ears-2", "ears-0"], [0.09, 0.11, 0.10, 0.08]),
+            clip(.ears, ["ears-0", "ears-1", "ears-2", "ears-3"], [0.09, 0.11, 0.10, 0.08]),
             clip(.wink, ["wink"], [0.72]),
             clip(.tailWag, ["tail-0", "tail-1", "tail-2", "tail-3"], [0.11, 0.11, 0.11, 0.11]),
             clip(.cheer, ["cheer-0", "cheer-1", "cheer-2", "cheer-3", "cheer-4"], [0.12, 0.16, 0.20, 0.16, 0.16]),

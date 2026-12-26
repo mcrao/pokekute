@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 
 public final class UserDefaultsKeyValueStore: KeyValueStore {

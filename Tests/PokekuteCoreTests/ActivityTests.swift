@@ -96,20 +96,6 @@ import Foundation
     }
 
     @Test
-    func testLatchRecordsMostRecentActivityTimes() {
-        var latch = ActivityLatch()
-        latch.record(ActivityDelta(keyPresses: 2, mouseClicks: 0), at: 10)
-        XCTAssertEqual(latch.lastKeyboardAt, 10)
-        XCTAssertNil(latch.lastClickAt)
-        latch.record(ActivityDelta(keyPresses: 0, mouseClicks: 1), at: 12)
-        XCTAssertEqual(latch.lastKeyboardAt, 10)
-        XCTAssertEqual(latch.lastClickAt, 12)
-        latch.record(.zero, at: 14)
-        XCTAssertEqual(latch.lastKeyboardAt, 10)
-        XCTAssertEqual(latch.lastClickAt, 12)
-    }
-
-    @Test
     func testNegativeActivityCountsAreClampedInPetActivity() {
         let activity = PetActivity(keyPresses: -4, mouseClicks: -1)
         XCTAssertEqual(activity, .none)

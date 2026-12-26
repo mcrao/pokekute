@@ -3,7 +3,6 @@ import Foundation
 /// Decodes and strictly validates a `character.json` document.
 public enum CharacterJSONLoader {
     public static let maximumFileBytes = 512 * 1024
-    public static let maximumFileNames = 96
 
     public static func load(from url: URL) throws -> Character {
         let data: Data
@@ -12,7 +11,8 @@ public enum CharacterJSONLoader {
             if let size = values.fileSize, size > maximumFileBytes {
                 throw CharacterImportError.fileTooLarge(bytes: size, limit: maximumFileBytes)
             }
-            data = try Data(contentsOf: url)
+            // Map rather than read so an oversized file cannot be copied into memory before the bound check.
+            data = try Data(contentsOf: url, options: .mappedIfSafe)
         } catch let error as CharacterImportError {
             throw error
         } catch {
@@ -51,6 +51,9 @@ public enum CharacterJSONLoader {
         }
         guard Character.dimensionRange.contains(canvas.width), Character.dimensionRange.contains(canvas.height) else {
             throw wrap(.invalidDimensions(width: canvas.width, height: canvas.height))
+        }
+        guard canvas.width == canvas.height else {
+            throw wrap(.nonSquareCanvas(width: canvas.width, height: canvas.height))
         }
 
         // Palette: "." means transparency and is index 0. Other keys are sorted for deterministic colours.
@@ -148,7 +151,8 @@ public enum CharacterJSONLoader {
             throw wrap(.tooManyAnimations(rawAnimations.count))
         }
         var clips: [ClipKind: AnimationClip] = [:]
-        for (animationName, animation) in rawAnimations {
+        for animationName in rawAnimations.keys.sorted() {
+            guard let animation = rawAnimations[animationName] else { continue }
             guard let kind = ClipKind(rawValue: animationName) else {
                 throw wrap(.unknownClip(animationName))
             }

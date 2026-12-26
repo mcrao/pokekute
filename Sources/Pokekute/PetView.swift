@@ -31,8 +31,17 @@ final class PetView: NSView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         configureLayer()
-        layer?.contentsScale = window?.backingScaleFactor ?? 2
+        updateBackingScale()
         applyImage()
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        updateBackingScale()
+    }
+
+    private func updateBackingScale() {
+        layer?.contentsScale = window?.backingScaleFactor ?? 2
     }
 
     private func configureLayer() {

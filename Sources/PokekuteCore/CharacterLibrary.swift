@@ -63,7 +63,8 @@ public struct CharacterLibrary: Sendable {
             let source = bundleURL.lastPathComponent
             let isDirectory = (try? bundleURL.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
             guard isDirectory else {
-                issues.append(CharacterLoadIssue(source: source, message: "\(Self.bundleExtension) bundles must be folders containing \(Self.manifestName)."))
+                let message = "\(Self.bundleExtension) bundles must be folders containing \(Self.manifestName)."
+                issues.append(CharacterLoadIssue(source: source, message: message))
                 continue
             }
             let manifestURL = bundleURL.appendingPathComponent(Self.manifestName)

@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 
 /// An 8-bit-per-channel colour used by pixel-art frames and previews.
@@ -36,10 +35,6 @@ public struct PixelColor: Equatable, Hashable, Codable, Sendable {
         }
     }
 
-    public var hex: String {
-        let rgb = String(format: "#%02X%02X%02X", Int(r), Int(g), Int(b))
-        return a == 255 ? rgb : rgb + String(format: "%02X", Int(a))
-    }
 
     public static let clear = PixelColor(r: 0, g: 0, b: 0, a: 0)
 }

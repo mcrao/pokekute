@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 
 public enum Perch: String, Codable, CaseIterable, Sendable {
@@ -11,7 +10,7 @@ public enum Perch: String, Codable, CaseIterable, Sendable {
         self == .islandLeading || self == .islandTrailing
     }
 
-    public var isLeading: Bool {
+    var isLeading: Bool {
         self == .islandLeading || self == .cornerLeading
     }
 

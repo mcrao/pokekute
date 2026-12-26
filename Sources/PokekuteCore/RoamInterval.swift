@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 
 public enum RoamInterval: Int, Codable, CaseIterable, Sendable {

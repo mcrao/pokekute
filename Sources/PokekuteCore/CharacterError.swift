@@ -1,6 +1,6 @@
-import CoreGraphics
 import Foundation
 
+/// Validation failures raised by `Character` and `CharacterJSONLoader`.
 public enum CharacterError: Error, Equatable, LocalizedError {
     case unsupportedFormat(Int)
     case invalidID(String)
@@ -8,6 +8,8 @@ public enum CharacterError: Error, Equatable, LocalizedError {
     case unknownClip(String)
     case invalidName
     case invalidDimensions(width: Int, height: Int)
+    case nonSquareCanvas(width: Int, height: Int)
+    case noFrames
     case emptyPalette
     case tooManyColors(Int)
     case invalidPaletteKey(String)
@@ -15,7 +17,6 @@ public enum CharacterError: Error, Equatable, LocalizedError {
     case reservedPaletteKey(String)
     case invalidFrameName(String)
     case tooManyFrames(Int)
-    case duplicateFrameName(String)
     case invalidFrameSize(width: Int, height: Int, pixelCount: Int)
     case rowCountMismatch(frame: String, expected: Int, actual: Int)
     case rowWidthMismatch(frame: String, row: Int, expected: Int, actual: Int)
@@ -28,7 +29,6 @@ public enum CharacterError: Error, Equatable, LocalizedError {
     case durationCountMismatch(animation: String, expected: Int, actual: Int)
     case duplicateAnimationFrame(animation: String, frame: String)
     case paletteIndexOutOfRange(frame: String, index: Int)
-    case fileTooLarge(bytes: Int, limit: Int)
 
     public var errorDescription: String? {
         switch self {
@@ -45,6 +45,10 @@ public enum CharacterError: Error, Equatable, LocalizedError {
             return "Character name must not be empty."
         case .invalidDimensions(let width, let height):
             return "Canvas \(width)×\(height) is outside the supported range of 8–64 pixels per side."
+        case .nonSquareCanvas(let width, let height):
+            return "Canvas \(width)×\(height) must be square. Use the same width and height (8–64 pixels each)."
+        case .noFrames:
+            return "Character has no frames. Add at least one frame for the idle animation."
         case .emptyPalette:
             return "Palette is empty. Add at least one colour besides \".\"."
         case .tooManyColors(let count):
@@ -59,8 +63,6 @@ public enum CharacterError: Error, Equatable, LocalizedError {
             return "Invalid frame name \"\(name)\". Use 1–40 letters, digits, hyphens, or underscores."
         case .tooManyFrames(let count):
             return "Character has \(count) frames; at most 96 are supported."
-        case .duplicateFrameName(let name):
-            return "Frame \"\(name)\" is defined more than once."
         case .invalidFrameSize(let width, let height, let pixelCount):
             return "Frame buffer \(width)×\(height) does not match its \(pixelCount) pixels."
         case .rowCountMismatch(let frame, let expected, let actual):
@@ -85,8 +87,6 @@ public enum CharacterError: Error, Equatable, LocalizedError {
             return "Animation \"\(animation)\" lists frame \"\(frame)\" more than once."
         case .paletteIndexOutOfRange(let frame, let index):
             return "Frame \"\(frame)\" uses palette index \(index), but the palette has fewer colours."
-        case .fileTooLarge(let bytes, let limit):
-            return "character.json is \(bytes) bytes; the limit is \(limit) bytes."
         }
     }
 }

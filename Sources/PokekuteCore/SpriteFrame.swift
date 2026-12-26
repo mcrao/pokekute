@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 
 /// A grid of palette indices. Index `0` is transparent.

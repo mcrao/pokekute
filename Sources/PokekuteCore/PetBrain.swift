@@ -28,7 +28,6 @@ public struct PetBrain: Sendable {
     private var keyTimes: [TimeInterval] = []
     private var typingUntil: TimeInterval = -.infinity
     private var sleepState: SleepState = .awake
-    private var sleepStartedAt: TimeInterval = 0
     private var isFrenzied = false
     private var oneShot: OneShot?
     private var loopClip: ClipKind = .idle
@@ -43,7 +42,6 @@ public struct PetBrain: Sendable {
     }
 
     public var isSleeping: Bool { sleepState.isSleeping }
-    public var isFrenziedNow: Bool { isFrenzied }
 
     /// Queue a menu action. It takes effect on the next `advance`.
     public mutating func queue(_ command: PetCommand) {
@@ -57,9 +55,6 @@ public struct PetBrain: Sendable {
             nextFlourishAt = .infinity
         } else if nextFlourishAt == .infinity, hasStarted {
             nextFlourishAt = lastTick + nextFlourishDelay()
-        }
-        if !newConfig.idleFlourishes {
-            return
         }
     }
 
@@ -76,7 +71,7 @@ public struct PetBrain: Sendable {
         processCommands(at: now)
         pruneKeyTimes(at: now)
 
-        if activity.keyPresses > 0 || activity.mouseClicks > 0 {
+        if activity.keyPresses > 0 || activity.mouseClicks > 0 || activity.inputObserved {
             lastActivityAt = now
             if sleepState.isSleeping {
                 wake(at: now)
@@ -206,7 +201,6 @@ public struct PetBrain: Sendable {
 
     private mutating func enterSleep(_ state: SleepState, at now: TimeInterval) {
         sleepState = state
-        sleepStartedAt = now
         oneShot = nil
         isFrenzied = false
         typingUntil = -.infinity
@@ -240,9 +234,7 @@ public struct PetBrain: Sendable {
             return
         }
         let idleIsAvailable = !sleepState.isSleeping && !isFrenzied && now >= typingUntil && oneShot == nil
-        if !idleIsAvailable {
-            nextFlourishAt = now + nextFlourishDelay()
-        } else if nextFlourishAt == .infinity {
+        if !idleIsAvailable || nextFlourishAt == .infinity {
             nextFlourishAt = now + nextFlourishDelay()
         }
     }

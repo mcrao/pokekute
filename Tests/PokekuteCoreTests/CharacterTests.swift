@@ -32,6 +32,7 @@ import Foundation
         for kind in ClipKind.allCases {
             let clip = pikachu.resolvedClip(for: kind)
             XCTAssertFalse(clip.frameIndices.isEmpty, "\(kind.rawValue) has frames")
+            XCTAssertEqual(Set(clip.frameIndices).count, clip.frameIndices.count, "\(kind.rawValue) repeats a frame")
             XCTAssertEqual(clip.frameIndices.count, clip.durations.count)
             XCTAssertEqual(clip.loops, kind.isLooping)
             for duration in clip.durations {
@@ -153,7 +154,7 @@ import Foundation
     func testInitRejectsFrameSizeMismatch() throws {
         let frame = try Fixtures.frame(width: 8, height: 8)
         XCTAssertThrowsError(try Character(
-            id: "mini", name: "Mini", width: 10, height: 8, palette: Fixtures.palette,
+            id: "mini", name: "Mini", width: 10, height: 10, palette: Fixtures.palette,
             frames: [frame], clips: [.idle: AnimationClip(frameIndices: [0], frameDurations: [0.2])]
         )) { error in
             guard case .invalidFrameSize(let width, let height, _) = error as? CharacterError else {
@@ -161,6 +162,41 @@ import Foundation
             }
             XCTAssertEqual(width, 8)
             XCTAssertEqual(height, 8)
+        }
+    }
+
+    @Test
+    func testInitRejectsNonSquareCanvas() throws {
+        let frame = try Fixtures.frame(width: 10, height: 8)
+        let clip = AnimationClip(frameIndices: [0], frameDurations: [0.2])
+        XCTAssertThrowsError(try Character(
+            id: "mini", name: "Mini", width: 10, height: 8, palette: Fixtures.palette,
+            frames: [frame], clips: [.idle: clip]
+        )) { error in
+            XCTAssertEqual(error as? CharacterError, .nonSquareCanvas(width: 10, height: 8))
+        }
+    }
+
+    @Test
+    func testInitRejectsFramesWithNoArtwork() throws {
+        let frame = try Fixtures.frame()
+        let clip = AnimationClip(frameIndices: [0], frameDurations: [0.2])
+        XCTAssertThrowsError(try Character(
+            id: "mini", name: "Mini", width: 8, height: 8, palette: Fixtures.palette,
+            frames: [], clips: [.idle: clip]
+        )) { error in
+            XCTAssertEqual(error as? CharacterError, .noFrames)
+        }
+    }
+
+    @Test
+    func testInitRejectsRepeatedFrameInsideOneClip() throws {
+        let frame = try Fixtures.frame()
+        XCTAssertThrowsError(try Character(
+            id: "mini", name: "Mini", width: 8, height: 8, palette: Fixtures.palette,
+            frames: [frame], clips: [.idle: AnimationClip(frameIndices: [0, 0], frameDurations: [0.2, 0.2])]
+        )) { error in
+            XCTAssertEqual(error as? CharacterError, .duplicateAnimationFrame(animation: "idle", frame: "frame-0"))
         }
     }
 
@@ -219,16 +255,18 @@ import Foundation
 
     @Test
     func testFallbackPrefersIntermediateClipWhenPresent() throws {
-        let frame = try Fixtures.frame()
+        let frameA = try Fixtures.frame()
+        let frameB = try Fixtures.frame(pixels: [UInt8](repeating: 2, count: 64))
         let character = try Fixtures.minimalCharacter(
-            frames: [frame],
+            frames: [frameA, frameB],
             clips: [
                 .idle: AnimationClip(frameIndices: [0], frameDurations: [0.5]),
-                .typing: AnimationClip(frameIndices: [0, 0], frameDurations: [0.1, 0.1]),
+                .typing: AnimationClip(frameIndices: [0, 1], frameDurations: [0.1, 0.1]),
             ]
         )
         XCTAssertEqual(character.resolvedClip(for: .frenzy).totalDuration, 0.2, accuracy: 0.0001)
         XCTAssertTrue(character.resolvedClip(for: .frenzy).loops)
+        XCTAssertEqual(character.resolvedClip(for: .frenzy).frameIndices, [0, 1])
         XCTAssertEqual(character.resolvedClip(for: .tailWag).frameIndices, [0])
     }
 

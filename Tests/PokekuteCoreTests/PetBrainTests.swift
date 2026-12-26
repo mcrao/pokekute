@@ -22,23 +22,27 @@ import Foundation
     // MARK: - RNG
 
     @Test
-    func testSeededRNGFollowsKnownSplitMix64VectorAndIsDeterministic() {
-        var first = SeededRNG(seed: 0)
-        XCTAssertEqual(first.next(), 0xE220_A839_7B1D_CDAF)
-        var a = SeededRNG(seed: 1234)
-        var b = SeededRNG(seed: 1234)
-        var unitRNG = SeededRNG(seed: 1235)
-        var units: [Double] = []
+    func testSeededRNGFollowsKnownSplitMix64Vector() {
+        var rng = SeededRNG(seed: 0)
+        XCTAssertEqual(rng.next(), 0xE220_A839_7B1D_CDAF)
+    }
+
+    @Test
+    func testSeededRNGIsDeterministic() {
+        var first = SeededRNG(seed: 1234)
+        var second = SeededRNG(seed: 1234)
+        var different = SeededRNG(seed: 1235)
         for _ in 0..<8 {
-            let value = a.next()
-            XCTAssertEqual(value, b.next())
+            XCTAssertEqual(first.next(), second.next())
         }
-        for _ in 0..<8 {
-            units.append(unitRNG.nextUnit())
-        }
-        var d = SeededRNG(seed: 1235)
-        var e = SeededRNG(seed: 1234)
-        XCTAssertNotEqual(d.next(), e.next())
+        var baseline = SeededRNG(seed: 1234)
+        XCTAssertNotEqual(different.next(), baseline.next())
+    }
+
+    @Test
+    func testSeededRNGUnitValuesStayInRangeAndVary() {
+        var rng = SeededRNG(seed: 1235)
+        let units = (0..<8).map { _ in rng.nextUnit() }
         XCTAssertTrue(units.allSatisfy { $0 >= 0 && $0 < 1 })
         XCTAssertGreaterThan(Set(units).count, 1)
     }
@@ -511,4 +515,22 @@ import Foundation
             XCTAssertTrue(idleFallback.frameIndices.contains(state.frameIndex) || state.isOneShot)
         }
     }
+    @Test
+    func testSuppressedInputStillKeepsTheNapTimerFreshAndWakesThePet() {
+        var brain = makeBrain(napAfter: 10)
+        _ = brain.advance(to: 0)
+        // Typing while reactions are suppressed: no typing or frenzy clip, but the nap clock resets.
+        let quietTyping = brain.advance(to: 9, activity: PetActivity(inputObserved: true))
+        XCTAssertEqual(quietTyping.clip, .idle)
+        XCTAssertFalse(quietTyping.isTyping)
+        XCTAssertFalse(quietTyping.isSleeping)
+        let later = brain.advance(to: 15)
+        XCTAssertFalse(later.isSleeping, "Nap timeout should count from the latest input, not launch")
+        let asleep = brain.advance(to: 26)
+        XCTAssertTrue(asleep.isSleeping)
+        let woke = brain.advance(to: 27, activity: PetActivity(inputObserved: true))
+        XCTAssertFalse(woke.isSleeping)
+        XCTAssertEqual(woke.clip, .idle)
+    }
+
 }

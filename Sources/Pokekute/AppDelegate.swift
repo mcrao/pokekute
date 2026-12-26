@@ -85,8 +85,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showAbout() {
         NSApp.activate(ignoringOtherApps: true)
+        let privacyNote = "Built with PokekuteCore. Activity is detected from event ages only — "
+            + "no key codes, characters, or pointer coordinates are read."
         let credits = NSAttributedString(
-            string: "\(AppInfo.summary)\n\nBuilt with PokekuteCore. Activity is detected from event ages only — no key codes, characters, or pointer coordinates are read.",
+            string: "\(AppInfo.summary)\n\n\(privacyNote)",
             attributes: [
                 .font: NSFont.systemFont(ofSize: 11),
                 .foregroundColor: NSColor.secondaryLabelColor,

@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 
 /// Every user-facing preference. Decoding is deliberately lossy per field so a stale or corrupt

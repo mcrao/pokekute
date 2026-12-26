@@ -12,6 +12,4 @@ public struct ActivityDelta: Equatable, Sendable {
     }
 
     public static let zero = ActivityDelta()
-
-    public var isEmpty: Bool { keyPresses == 0 && mouseClicks == 0 }
 }

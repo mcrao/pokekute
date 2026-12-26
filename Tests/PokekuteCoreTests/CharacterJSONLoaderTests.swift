@@ -141,27 +141,81 @@ import Testing
     // MARK: - Identity and canvas
 
     @Test
-    func testBadIdentityAndCanvasAreRejected() throws {
+    func testInvalidIDIsRejected() throws {
         try assertInvalid({ $0["id"] = "Bad ID" }, equals: .invalidID("Bad ID"))
+    }
+
+    @Test
+    func testBlankNameIsRejected() throws {
         try assertInvalid({ $0["name"] = "  " }, equals: .invalidName)
+    }
+
+    @Test
+    func testDimensionsOutsideRangeAreRejected() throws {
         try assertInvalid({ $0["canvas"] = ["width": 7, "height": 8] }, equals: .invalidDimensions(width: 7, height: 8))
         try assertInvalid({ $0["canvas"] = ["width": 8, "height": 65] }, equals: .invalidDimensions(width: 8, height: 65))
+    }
+
+    @Test
+    func testNonSquareCanvasIsRejected() throws {
+        try assertInvalid(
+            { $0["canvas"] = ["width": 16, "height": 8] },
+            equals: .nonSquareCanvas(width: 16, height: 8)
+        )
+        try assertInvalid(
+            { $0["canvas"] = ["width": 8, "height": 12] },
+            equals: .nonSquareCanvas(width: 8, height: 12)
+        )
+    }
+
+    @Test
+    func testTwoInvalidAnimationsReportTheAlphabeticallyFirstDeterministically() throws {
+        let payload = try data { raw in
+            raw["animations"] = [
+                "walk": ["frames": ["missing-walk"], "frameDurationMs": [100]],
+                "blink": ["frames": ["missing-blink"], "frameDurationMs": [100]],
+                "idle": ["frames": ["idle-0"], "frameDurationMs": [500]],
+            ]
+        }
+        for _ in 0..<5 {
+            XCTAssertThrowsError(try CharacterJSONLoader.decode(data: payload)) { error in
+                XCTAssertEqual(
+                    error as? CharacterImportError,
+                    .invalidCharacter(.invalidFrameReference(animation: "blink", frame: "missing-blink"))
+                )
+            }
+        }
     }
 
     // MARK: - Palette
 
     @Test
-    func testPaletteValidation() throws {
+    func testEmptyPaletteIsRejected() throws {
         try assertInvalid({ $0["palette"] = [:] }, equals: .emptyPalette)
         try assertInvalid({ $0["palette"] = [".": NSNull()] }, equals: .emptyPalette)
+    }
+
+    @Test
+    func testTransparencyKeyCannotHaveColour() throws {
         try assertInvalid({ $0["palette"] = [".": "#FF0000"] }, equals: .reservedPaletteKey("."))
         try assertInvalid({ $0["palette"] = ["R": "#FF0000", ".": "#000000"] }, equals: .reservedPaletteKey("."))
+    }
+
+    @Test
+    func testInvalidPaletteKeysAreRejected() throws {
         try assertInvalid({ $0["palette"] = ["RR": "#FF0000"] }, equals: .invalidPaletteKey("RR"))
         try assertInvalid({ $0["palette"] = ["é": "#FF0000"] }, equals: .invalidPaletteKey("é"))
+    }
+
+    @Test
+    func testInvalidPaletteColoursAreRejected() throws {
         try assertInvalid({ $0["palette"] = ["R": "red"] }, equals: .invalidColor(key: "R", value: "red"))
         try assertInvalid({ $0["palette"] = ["R": "#FF00"] }, equals: .invalidColor(key: "R", value: "#FF00"))
         try assertInvalid({ $0["palette"] = ["R": NSNull()] }, equals: .invalidColor(key: "R", value: "null"))
+    }
 
+    @Test
+    func testTooManyColoursAreRejected() throws {
         var tooMany: [String: Any] = [:]
         for index in 0..<33 {
             let key = String(UnicodeScalar(UInt8(65 + index)))
@@ -190,19 +244,25 @@ import Testing
     // MARK: - Frames
 
     @Test
-    func testFrameValidation() throws {
+    func testInvalidFrameNameIsRejected() throws {
         try assertInvalid({ raw in
             var frames = raw["frames"] as! [String: Any]
             frames["bad name!"] = frames["idle-0"]
             raw["frames"] = frames
         }, equals: .invalidFrameName("bad name!"))
+    }
 
+    @Test
+    func testRowCountMismatchIsRejected() throws {
         try assertInvalid({ raw in
             var frames = raw["frames"] as! [String: Any]
             frames["idle-0"] = Array((frames["idle-0"] as! [String]).dropLast())
             raw["frames"] = frames
         }, equals: .rowCountMismatch(frame: "idle-0", expected: 8, actual: 7))
+    }
 
+    @Test
+    func testRowWidthMismatchIsRejected() throws {
         try assertInvalid({ raw in
             var frames = raw["frames"] as! [String: Any]
             var rows = frames["idle-0"] as! [String]
@@ -210,7 +270,10 @@ import Testing
             frames["idle-0"] = rows
             raw["frames"] = frames
         }, equals: .rowWidthMismatch(frame: "idle-0", row: 2, expected: 8, actual: 7))
+    }
 
+    @Test
+    func testUnknownPaletteCharacterIsRejected() throws {
         try assertInvalid({ raw in
             var frames = raw["frames"] as! [String: Any]
             var rows = frames["idle-0"] as! [String]
@@ -218,7 +281,10 @@ import Testing
             frames["idle-0"] = rows
             raw["frames"] = frames
         }, equals: .unknownPaletteCharacter(frame: "idle-0", row: 1, character: "X"))
+    }
 
+    @Test
+    func testTooManyFramesAreRejected() throws {
         let tooManyFrames = Dictionary(uniqueKeysWithValues: (0..<97).map { index in
             ("frame-\(index)", [String](repeating: "........", count: 8))
         })
@@ -228,16 +294,22 @@ import Testing
     // MARK: - Animations
 
     @Test
-    func testAnimationValidation() throws {
+    func testUnknownClipIsRejected() throws {
         try assertInvalid({ raw in
             raw["animations"] = ["dance": ["frames": ["idle-0"], "frameDurationMs": [100]]]
         }, equals: .unknownClip("dance"))
+    }
 
+    @Test
+    func testEmptyAnimationIsRejected() throws {
         try assertInvalid({ raw in
             raw["animations"] = ["idle": ["frames": ["idle-0"], "frameDurationMs": [100]],
                                  "blink": ["frames": [], "frameDurationMs": []]]
         }, equals: .emptyAnimation("blink"))
+    }
 
+    @Test
+    func testDurationCountMismatchIsRejected() throws {
         try assertInvalid({ raw in
             var animations = raw["animations"] as! [String: Any]
             var idle = animations["idle"] as! [String: Any]
@@ -245,21 +317,33 @@ import Testing
             animations["idle"] = idle
             raw["animations"] = animations
         }, equals: .durationCountMismatch(animation: "idle", expected: 2, actual: 1))
+    }
 
+    @Test
+    func testDurationsOutsideRangeAreRejected() throws {
         for badDuration in [0.0, -50.0, 5001.0] {
             try assertInvalid({ raw in
                 raw["animations"] = ["idle": ["frames": ["idle-0"], "frameDurationMs": [badDuration]]]
             }, equals: .invalidDuration(animation: "idle", value: badDuration))
         }
+    }
 
+    @Test
+    func testMissingFrameReferenceIsRejected() throws {
         try assertInvalid({ raw in
             raw["animations"] = ["idle": ["frames": ["idle-9"], "frameDurationMs": [100]]]
         }, equals: .invalidFrameReference(animation: "idle", frame: "idle-9"))
+    }
 
+    @Test
+    func testDuplicateFrameInsideAnAnimationIsRejected() throws {
         try assertInvalid({ raw in
             raw["animations"] = ["idle": ["frames": ["idle-0", "idle-0"], "frameDurationMs": [100, 100]]]
         }, equals: .duplicateAnimationFrame(animation: "idle", frame: "idle-0"))
+    }
 
+    @Test
+    func testTooManyAnimationsAreRejected() throws {
         try assertInvalid({ raw in
             let names = ClipKind.allCases.map(\.rawValue) + ["extra-one", "extra-two"]
             var animations: [String: Any] = [:]
@@ -286,7 +370,7 @@ import Testing
             guard case .unreadableFile = error as? CharacterImportError else {
                 return XCTFail("Expected unreadableFile, got \(error)")
             }
-            XCTAssertNotNil(error.localizedDescription.isEmpty ? nil : error.localizedDescription)
+            XCTAssertFalse(error.localizedDescription.isEmpty)
         }
     }
 

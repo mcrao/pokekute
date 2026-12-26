@@ -5,8 +5,9 @@ import PokekuteCore
 /// Owns the transparent pet panel and the optional simulated-island pill panel.
 @MainActor
 final class OverlayController {
-    private let petPanel: PetPanel
-    private let pillPanel: PetPanel
+    // Internal so the app test target can verify window flags and geometry without a screen capture.
+    let petPanel: PetPanel
+    let pillPanel: PetPanel
     private let petView: PetView
     private let pillView: NSView
     private var isShown = true
@@ -88,8 +89,8 @@ final class OverlayController {
         let frame = screen.islandRect
         if pillPanel.frame != frame {
             pillPanel.setFrame(frame, display: true)
-            pillView.layer?.cornerRadius = frame.height / 2
         }
+        pillView.layer?.cornerRadius = frame.height / 2
         if !pillPanel.isVisible {
             pillPanel.orderFrontRegardless()
         }

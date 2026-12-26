@@ -15,6 +15,7 @@ let package = Package(
         .target(name: "PokekuteCore"),
         .executableTarget(name: "Pokekute", dependencies: ["PokekuteCore"]),
         .testTarget(name: "PokekuteCoreTests", dependencies: ["PokekuteCore"]),
+        .testTarget(name: "PokekuteAppTests", dependencies: ["Pokekute", "PokekuteCore"]),
     ],
     swiftLanguageVersions: [.v5]
 )

@@ -47,13 +47,17 @@ import Testing
     }
 
     @Test
-    func testOptionMetadataIsPopulated() {
+    func testPetSizePointsAndSettingTitlesArePopulated() {
         XCTAssertEqual(PetSize.small.points, 48)
         XCTAssertEqual(PetSize.medium.points, 96)
         XCTAssertEqual(PetSize.large.points, 144)
         XCTAssertTrue(PetSize.allCases.allSatisfy { !$0.title.isEmpty })
         XCTAssertTrue(NapTimeout.allCases.allSatisfy { !$0.title.isEmpty })
         XCTAssertTrue(RoamInterval.allCases.allSatisfy { !$0.title.isEmpty })
+    }
+
+    @Test
+    func testSettingEnumsHaveUniqueRawValues() {
         XCTAssertEqual(Set(NapTimeout.allCases.map(\.rawValue)).count, NapTimeout.allCases.count)
         XCTAssertEqual(Set(RoamInterval.allCases.map(\.rawValue)).count, RoamInterval.allCases.count)
         XCTAssertEqual(ReactionSensitivity.allCases.count, 3)
@@ -175,7 +179,10 @@ import Testing
         ]
         for (raw, expected) in cases {
             XCTAssertEqual(NapTimeout.clamped(seconds: raw), expected, "napTimeout \(raw)")
-            XCTAssertEqual(NapTimeout(rawValue: raw) ?? NapTimeout.clamped(seconds: raw), expected, "raw init \(raw)")
+        }
+        // Raw values are exact seconds and round-trip through clamping unchanged.
+        for timeout in NapTimeout.allCases {
+            XCTAssertEqual(NapTimeout.clamped(seconds: timeout.rawValue), timeout, "\(timeout)")
         }
         // The clamping is also applied while decoding persisted settings.
         for (raw, expected) in [(-100, NapTimeout.never), (30, .oneMinute), (240, .fiveMinutes), (100_000, .fifteenMinutes)] {

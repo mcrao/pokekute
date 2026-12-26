@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 
 public enum ClipKind: String, CaseIterable, Codable, Sendable {

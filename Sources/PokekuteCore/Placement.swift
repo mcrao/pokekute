@@ -7,10 +7,10 @@ public struct Placement: Equatable, Sendable {
     /// Square frame of the pet window in screen coordinates (origin bottom-left).
     public let petFrame: CGRect
     /// Simulated pill rectangle drawn above the pet on displays without a notch; nil otherwise.
-    public let islandFrame: CGRect?
+    let islandFrame: CGRect?
     /// Window y-origin when the pet hangs from the top edge.
     public let topEdgeY: CGFloat
-    public let screenFrame: CGRect
+    let screenFrame: CGRect
 
     public init(screenID: UInt32, perch: Perch, petFrame: CGRect, islandFrame: CGRect?, topEdgeY: CGFloat, screenFrame: CGRect) {
         self.screenID = screenID
@@ -21,5 +21,5 @@ public struct Placement: Equatable, Sendable {
         self.screenFrame = screenFrame
     }
 
-    public var origin: CGPoint { petFrame.origin }
+    var origin: CGPoint { petFrame.origin }
 }

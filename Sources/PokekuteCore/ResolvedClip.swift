@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 
 /// A clip resolved against a character, including fallbacks, with absolute frame start times.

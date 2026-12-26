@@ -11,5 +11,5 @@ public struct ActivitySample: Equatable, Sendable {
         self.mouseClickAge = mouseClickAge
     }
 
-    public static let unavailable = ActivitySample(keyboardAge: nil, mouseClickAge: nil)
+    static let unavailable = ActivitySample(keyboardAge: nil, mouseClickAge: nil)
 }

@@ -14,7 +14,7 @@ struct ExampleCharacterTests {
     }
 
     @Test
-    func shippedEmberExampleLoadsThroughTheSameValidatorAsUserCharacters() throws {
+    func testShippedEmberExampleLoadsThroughTheSameValidatorAsUserCharacters() throws {
         let library = CharacterLibrary(customDirectory: Self.examplesDirectory())
         let snapshot = library.load()
 

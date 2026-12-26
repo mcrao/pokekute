@@ -7,7 +7,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let model: AppModel
     private let onOpenSettings: () -> Void
     private let onOpenAbout: () -> Void
-    private let statusItem: NSStatusItem
+    let statusItem: NSStatusItem
     private let menu = NSMenu()
 
     init(model: AppModel, onOpenSettings: @escaping () -> Void, onOpenAbout: @escaping () -> Void) {
@@ -88,6 +88,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             item.state = currentID == character.id ? .on : .off
             submenu.addItem(item)
         }
+        submenu.addItem(.separator())
+        submenu.addItem(actionItem("Reveal Characters Folder…", action: #selector(revealCharactersFolder)))
         root.submenu = submenu
         return root
     }
@@ -125,6 +127,10 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     @objc private func selectCharacter(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? String else { return }
         model.selectCharacter(id)
+    }
+
+    @objc private func revealCharactersFolder() {
+        model.revealCharactersFolder()
     }
 
     @objc private func toggleVisibility() {
